@@ -1465,6 +1465,11 @@ public class OcelotWindow {
         goToLine.setAccelerator(goTo);
         menuBar.add(search);
 
+        menuBar.add(com.glowingcat.ocelotedit.folding.FoldMenu.create(() -> {
+            TextDocument d = selectedDocument();
+            return d != null && selectedHex() == null ? d.textArea() : null;
+        }));
+
         JMenu plugins = new JMenu("Plugins");
         plugins.addMenuListener(menuListener(() -> populatePluginsMenu(plugins)));
         populatePluginsMenu(plugins);
