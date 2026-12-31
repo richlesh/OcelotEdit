@@ -45,7 +45,7 @@ public enum FileKind {
 
     private static final Set<String> RASTER_EXTENSIONS = Set.of(
             "png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp", "ico", "icns", "tga", "psd", "pnm", "pgm", "ppm",
-            "pbm", "hdr", "heic", "heif", "avif", "jp2");
+            "pbm", "hdr", "heic", "heif", "avif", "jp2", "j2k", "jpf", "jpx", "j2c");
 
     /** Reads the start of {@code file} and decides what it is. An unreadable file counts as binary. */
     public static FileKind detect(File file) {
@@ -107,6 +107,7 @@ public enum FileKind {
         if (startsWith(h, new byte[]{0x00, 0x00, 0x01, 0x00}) && h.length >= 6 && h[4] != 0) return true; // ICO
         if (startsWith(h, "icns")) return true;
         if (startsWith(h, "8BPS")) return true; // Photoshop
+        if (com.glowingcat.ocelotedit.preview.ExternalImageDecoder.sniff(h) != null) return true; // HEIC, AVIF, JPEG 2000
         // BMP: "BM" is also how some text files start, so the reserved bytes must be zero too
         return h.length >= 14 && h[0] == 'B' && h[1] == 'M' && h[6] == 0 && h[7] == 0 && h[8] == 0 && h[9] == 0;
     }

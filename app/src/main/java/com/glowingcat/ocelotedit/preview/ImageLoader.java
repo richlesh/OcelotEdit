@@ -16,7 +16,8 @@ import java.util.Locale;
 
 /**
  * Decodes a bitmap image from bytes: PNG, JPEG, GIF and BMP from Java itself, and WebP, TIFF, PSD, ICO,
- * CUR, ICNS, TGA and PNM from the TwelveMonkeys plug-ins. An image too big to hold in memory is read at a
+ * CUR, ICNS, TGA and PNM from the TwelveMonkeys plug-ins. HEIC, AVIF and JPEG 2000 are converted by an installed
+ * program, see {@link ExternalImageDecoder}. An image too big to hold in memory is read at a
  * reduced size, and one that is absurdly big is refused before any of it is decoded.
  */
 public final class ImageLoader {
@@ -54,7 +55,12 @@ public final class ImageLoader {
         // A stream over the array that can seek anywhere: some formats (TGA) read the end of the file first
         try (ImageInputStream in = new ByteArrayImageInputStream(data)) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-            if (!readers.hasNext()) throw new IOException("This is not an image format that can be shown");
+            if (!readers.hasNext()) {
+                // HEIC, AVIF and JPEG 2000 have no Java decoder: an installed converter may be able to
+                ExternalImageDecoder.Format external = ExternalImageDecoder.sniff(data);
+                if (external != null) return ExternalImageDecoder.load(data, external, decodePixels, refusePixels);
+                throw new IOException("This is not an image format that can be shown");
+            }
             ImageReader reader = readers.next();
             try {
                 // Some formats (TGA) look at the end of the file, so the stream must be able to go back
