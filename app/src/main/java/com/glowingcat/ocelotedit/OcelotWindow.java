@@ -1465,11 +1465,6 @@ public class OcelotWindow {
         goToLine.setAccelerator(goTo);
         menuBar.add(search);
 
-        menuBar.add(com.glowingcat.ocelotedit.folding.FoldMenu.create(() -> {
-            TextDocument d = selectedDocument();
-            return d != null && selectedHex() == null ? d.textArea() : null;
-        }));
-
         JMenu plugins = new JMenu("Plugins");
         plugins.addMenuListener(menuListener(() -> populatePluginsMenu(plugins)));
         populatePluginsMenu(plugins);
@@ -1497,6 +1492,11 @@ public class OcelotWindow {
                 e -> setPreviewVisible(!previewVisible)));
         view.add(item("Toggle Dark Mode", null, e -> toggleDarkMode()));
         menuBar.add(view);
+
+        menuBar.add(com.glowingcat.ocelotedit.folding.FoldMenu.create(() -> {
+            TextDocument d = selectedDocument();
+            return d != null && selectedHex() == null ? d.textArea() : null;
+        }));
 
         JMenu window = new JMenu("Window");
         window.addMenuListener(menuListener(() -> populateWindowMenu(window, mask)));

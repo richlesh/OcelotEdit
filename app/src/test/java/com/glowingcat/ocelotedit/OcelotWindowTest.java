@@ -45,7 +45,7 @@ public class OcelotWindowTest extends WindowTestBase {
         OcelotWindow w = newWindow();
         List<String> names = menuNames(w);
         if (names.get(0).equals("OcelotEdit")) names = names.subList(1, names.size());
-        assertEquals(List.of("File", "Edit", "Search", "Plugins", "View", "Window", "Help"), names);
+        assertEquals(List.of("File", "Edit", "Search", "Plugins", "View", "Fold", "Window", "Help"), names);
         assertTrue(w.openFiles().isEmpty());
         assertNull(w.selectedFile());
         assertEquals("OcelotEdit", w.frame().getTitle());
