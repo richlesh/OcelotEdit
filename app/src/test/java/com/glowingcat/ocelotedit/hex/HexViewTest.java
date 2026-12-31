@@ -441,8 +441,9 @@ public class HexViewTest {
     public void scrollingKeepsTheCaretVisible() {
         table = new PieceTable(new ArrayByteSource(sequence(16 * 100)));
         view.setTable(table);
+        view.canvas().setSize(880, 400); // a layout queued by setTable may have reset it
         int visible = view.visibleRows();
-        assertTrue(visible > 5 && visible < 100);
+        assertTrue("visible rows " + visible, visible > 5 && visible < 100);
         view.goTo(16 * 50);
         assertTrue(view.firstRow() <= 50 && view.firstRow() + visible > 50);
         view.goTo(0);
