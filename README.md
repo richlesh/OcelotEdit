@@ -1,15 +1,13 @@
 ![app_icon_256](app/src/main/resources/app_icon_256.png)
 
-# OcelotEdit 0.1.0
+# OcelotEdit 1.0.0
 
-A developer file viewer and editor, in development. It will show source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switch between a text editor and a hex editor, and preview images, SVG, PDF and PostScript. See [PLAN.md](PLAN.md).
+A developer file viewer and editor for macOS, Windows and Linux. It shows source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switches between a text editor and a hex editor, and previews images, SVG, PDF and PostScript beside the editor. Binary files open in the hex editor. There is no AI assistant and no network access except the update check.
 
-## Status
-
-Phases 1 to 5 of 6 are done: the application shell, the text editor, the hex editor, the preview pane and the extras. Packaging and release are left.
+## Features
 
 - **Window:** a list of open files on the left, the editor in the middle with a status bar under it, and a preview pane on the right that can be hidden. It opens by itself for pictures, SVG, PDF and PostScript, and stays closed for a file you closed it on.
-- **Opening files:** File > Open (several at once), Open Recent, drag and drop, files passed on the command line or by the OS. A file is never listed twice, even across windows or through a symbolic link.
+- **Opening files:** File > Open (several at once), Open Recent, drag and drop onto the editor, the file list or the program's icon, files passed on the command line or by the OS. OcelotEdit registers for `.txt` files and appears in the Open With list for many other text and image types, without becoming the default for any of them. macOS and Windows decide the default program, so choose OcelotEdit once (Open With, Always Open With) if you want it for `.txt`. A file is never listed twice, even across windows or through a symbolic link.
 - **Text editing:** syntax highlighting for about 55 languages and formats, including JSON, YAML, XML, INI and Java Properties, chosen from the file name or first line and changeable from the status bar. Undo and redo, find and replace, go to line, tab and space conversion, word wrap, invisible characters, a minimap, printing.
 - **Encodings and line endings:** UTF-8 (with or without a byte order mark), UTF-16 and UTF-32 in either byte order, and legacy encodings. A file is written back in the encoding, byte order mark and line ending it was read in. File > Reopen with Encoding fixes a file that was detected wrongly.
 - **Hex editing:** files that are not text (binary files, images, PDFs) and text files larger than 64 MB open in the hex editor. Any text file can be switched with **View > Show as Hex** and back with **Show as Text**.
@@ -34,7 +32,9 @@ Phases 1 to 5 of 6 are done: the application shell, the text editor, the hex edi
   - YAML, INI and Properties have highlighting only; there is no checker for them.
 - **Byte Inspector (View menu, hex editor only):** a small window that shows the bytes at the caret as 8, 16, 32 and 64-bit integers (signed and unsigned), floats and binary, in little-endian and big-endian order. It follows the caret.
 
-See [PLAN.md](PLAN.md) for what comes next.
+## License
+
+OcelotEdit is free software under the GNU General Public License v3.0 (see [LICENSE](LICENSE)). A license key is optional. It supports development and removes the splash screen. Buy one at [glowingcatsoftware.onfastspring.com/ocelotedit](https://glowingcatsoftware.onfastspring.com/ocelotedit), then enter it with **Help > License Key...**. The [User Guide](UserGuide.textbundle/text.md) has the details.
 
 ## Build and run
 
@@ -60,4 +60,6 @@ The release workflow writes it from the `LICENSE_SALT` repository secret. `gener
 
 ## Releases
 
-Run the **Build Native Packages** workflow with a version such as `0.1.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.
+[PLAN.md](PLAN.md) records the design and the order the work was done in.
+
+Run the **Build Native Packages** workflow with a version such as `1.0.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.

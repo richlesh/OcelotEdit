@@ -308,6 +308,7 @@ public class OcelotWindow {
                 countsTimer.restart();
             }
         });
+        acceptFileDrops(doc.textArea());
         String card = "doc" + System.identityHashCode(entry);
         editorHost.add(doc.component(), card);
         cards.put(entry, card);
@@ -428,6 +429,58 @@ public class OcelotWindow {
             release.setRepeats(false);
             release.start();
         }
+    }
+
+    /**
+     * Lets files be dropped on a text area, which would otherwise refuse them (its own handler only takes text).
+     * Dragged text still goes to the text area's original drop target.
+     */
+    private void acceptFileDrops(JComponent component) {
+        java.awt.dnd.DropTarget original = component.getDropTarget();
+        java.awt.dnd.DropTargetListener listener = new java.awt.dnd.DropTargetListener() {
+            private boolean files(java.awt.datatransfer.DataFlavor[] flavors) {
+                for (DataFlavor f : flavors) if (DataFlavor.javaFileListFlavor.equals(f)) return true;
+                return false;
+            }
+
+            @Override public void dragEnter(java.awt.dnd.DropTargetDragEvent e) {
+                if (files(e.getCurrentDataFlavors())) e.acceptDrag(java.awt.dnd.DnDConstants.ACTION_COPY);
+                else if (original != null) original.dragEnter(e);
+            }
+
+            @Override public void dragOver(java.awt.dnd.DropTargetDragEvent e) {
+                if (files(e.getCurrentDataFlavors())) e.acceptDrag(java.awt.dnd.DnDConstants.ACTION_COPY);
+                else if (original != null) original.dragOver(e);
+            }
+
+            @Override public void dropActionChanged(java.awt.dnd.DropTargetDragEvent e) {
+                if (files(e.getCurrentDataFlavors())) e.acceptDrag(java.awt.dnd.DnDConstants.ACTION_COPY);
+                else if (original != null) original.dropActionChanged(e);
+            }
+
+            @Override public void dragExit(java.awt.dnd.DropTargetEvent e) {
+                if (original != null) original.dragExit(e);
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public void drop(java.awt.dnd.DropTargetDropEvent e) {
+                if (!files(e.getCurrentDataFlavors())) {
+                    if (original != null) original.drop(e);
+                    else e.rejectDrop();
+                    return;
+                }
+                e.acceptDrop(java.awt.dnd.DnDConstants.ACTION_COPY);
+                try {
+                    List<File> dropped = (List<File>) e.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                    for (File f : dropped) openFile(f);
+                    e.dropComplete(true);
+                } catch (Exception ex) {
+                    e.dropComplete(false);
+                }
+            }
+        };
+        component.setDropTarget(new java.awt.dnd.DropTarget(component, java.awt.dnd.DnDConstants.ACTION_COPY_OR_MOVE, listener));
     }
 
     private void installFileDrop() {
@@ -1202,13 +1255,13 @@ public class OcelotWindow {
         menuBar.add(window);
 
         JMenu help = new JMenu("Help");
-        help.add(urlItem("Online Documentation", "https://glowingcat.com/OcelotEdit.html"));
+        help.add(urlItem("Online Documentation", "https://glowingcat.com/UserGuides/OcelotEdit/"));
         help.addSeparator();
         help.add(urlItem("Contact Support...", "https://form.jotform.com/261267663007053"));
         help.add(urlItem("Submit a Bug Report...", "https://github.com/richlesh/OcelotEdit/issues"));
         help.add(urlItem("Submit Feature Request...", "https://github.com/richlesh/OcelotEdit/issues"));
         help.addSeparator();
-        help.add(urlItem("Purchase License Key...", "https://glowingcatsoftware.onfastspring.com/"));
+        help.add(urlItem("Purchase License Key...", "https://glowingcatsoftware.onfastspring.com/ocelotedit"));
         help.add(item("License Key...", null, e -> showLicenseDialog()));
         help.add(item("Check for Updates...", null, e -> checkForUpdates()));
         menuBar.add(help);
