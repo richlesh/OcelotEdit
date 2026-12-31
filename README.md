@@ -2,7 +2,7 @@
 
 # OcelotEdit 1.3.0
 
-A developer file viewer and editor for macOS, Windows and Linux. It shows source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switches between a text editor and a hex editor, and previews images, SVG, PDF and PostScript beside the editor. Binary files open in the hex editor. There is no AI assistant. The network is used only when you ask: to check for updates, and to read and download plugins from the Get Plugins list.
+A developer file viewer and editor for macOS, Windows and Linux. It shows source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switches between a text editor and a hex editor, and previews images, SVG, PDF and PostScript beside the editor. Binary files open in the hex editor. There is no AI assistant. The network is used only when you ask: to check for updates, to read and download plugins from the Get Plugins list, and to install language servers.
 
 ## Features
 

@@ -398,7 +398,8 @@ Open **Settings...** (on macOS, the **OcelotEdit** menu; on Windows and Linux, t
 | Font and Size | The font of the text and hex editors |
 | Use tabs | Insert tab characters, not spaces, when you press Tab and when formatting |
 | Spaces for tab | The width of a tab, and the indent used by formatting |
-| Highlight color | The highlight color of the editor |
+| Highlight color | The highlight color of the editor (blue by default) |
+| Button highlight | The color of a toolbar button that is switched on (blue by default) |
 | Show hex digits in capitals | `DE AD` or `de ad` in the hex editor |
 | Ghostscript | Where Ghostscript is. Leave blank to look in the usual places |
 | Image converter | Where the program is that converts HEIC, AVIF, and JPEG 2000 for the preview (`sips`, `magick`, `convert`, `heif-convert`, or `opj_decompress`). Leave blank to look in the usual places |
@@ -453,7 +454,7 @@ Deleting the settings file resets all settings, including the saved license. It 
 
 Intel Macs can run the ARM64 build under Rosetta 2. OcelotEdit includes its own Java runtime, so Java does not need to be installed.
 
-OcelotEdit uses the network only when you ask: **Help > Check for Updates...** asks GitHub for the latest version, and **Manage Plugins > Get Plugins...** reads the list of plugins from GitHub and downloads the ones you choose.
+OcelotEdit uses the network only when you ask: **Help > Check for Updates...** asks GitHub for the latest version, **Manage Plugins > Get Plugins...** reads the list of plugins from GitHub and downloads the ones you choose, and **Language Server > Language Servers...** downloads the servers you choose to install.
 
 ---
 
