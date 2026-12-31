@@ -100,7 +100,7 @@ OcelotEdit looks at the name of the file and the first 8 KB of its content:
 | Text (source code, JSON, YAML, XML, INI, Properties, plain text...) | Text editor | None |
 | SVG | Text editor | Yes |
 | PostScript and EPS | Text editor | Yes (needs Ghostscript) |
-| Bitmap pictures | Hex editor | Yes |
+| Bitmap pictures | Hex editor | Yes (HEIC, AVIF, and JPEG 2000 need a converter) |
 | PDF | Hex editor | Yes |
 | Anything else (programs, archives, data files...) | Hex editor | None |
 | Text larger than 64 MB | Hex editor | None |
@@ -246,7 +246,15 @@ The preview follows your edits. A text edit of an SVG shows after you pause for 
 
 ### Pictures
 
-PNG, JPEG, GIF, BMP, TIFF, WebP, PSD, TGA, PNM, ICO, and ICNS (the largest picture inside the icon). Transparent areas show a checkerboard. Very large pictures (over 25 megapixels) are read at reduced size, and a picture over 2 gigapixels is refused. HEIC and AVIF files cannot be shown.
+PNG, JPEG, GIF, BMP, TIFF, WebP, PSD, TGA, PNM, ICO, and ICNS (the largest picture inside the icon). Transparent areas show a checkerboard. Very large pictures (over 25 megapixels) are read at reduced size, and a picture over 2 gigapixels is refused.
+
+### HEIC, AVIF, and JPEG 2000
+
+OcelotEdit shows HEIC and HEIF (`.heic`, `.heif`), AVIF (`.avif`), and JPEG 2000 (`.jp2`, `.j2k`, `.jpf`, `.jpx`, `.j2c`) files by running a converter that you install yourself. It looks for one on the path and in the usual places (Homebrew, MacPorts, and Program Files), and tries them in this order: `sips` (built into macOS), ImageMagick (`magick`, then `convert`), `heif-convert`, and `opj_decompress`. If the converter is somewhere else, enter its location under **Image converter** in [Settings](#settings); the name of the program decides how OcelotEdit calls it.
+
+The file is converted to a PNG in a private temporary folder, which is deleted right after. The converter has no shell, and is stopped after 30 seconds. A HEIC picture that is stored sideways (a photo taken with the phone turned) is shown upright. On Windows, the "HEIF Image Extensions" from the Microsoft Store are not used.
+
+To install a converter: HEIC and AVIF need `brew install libheif` (macOS) or `sudo apt install libheif-examples` (Debian and Ubuntu); JPEG 2000 needs `brew install openjpeg` or `sudo apt install libopenjp2-tools`. ImageMagick (`brew install imagemagick`, or imagemagick.org on Windows) can do either if it was built with the matching support. On a Mac, `sips` already handles all of them.
 
 ### SVG
 
@@ -393,6 +401,7 @@ Open **Settings...** (on macOS, the **OcelotEdit** menu; on Windows and Linux, t
 | Highlight color | The highlight color of the editor |
 | Show hex digits in capitals | `DE AD` or `de ad` in the hex editor |
 | Ghostscript | Where Ghostscript is. Leave blank to look in the usual places |
+| Image converter | Where the program is that converts HEIC, AVIF, and JPEG 2000 for the preview (`sips`, `magick`, `convert`, `heif-convert`, or `opj_decompress`). Leave blank to look in the usual places |
 | Plugins repo URL | Where **Get Plugins** looks for plugins. The default is `https://github.com/richlesh/OcelotEdit/releases/latest`. Leave it as it is unless you publish your own plugins. See [Getting Plugins](#getting-plugins). |
 | Time limit (seconds) | How long a plugin command may run before it is stopped, from 1 to 3600. The default is 10. Raise it if a command on a very large document is stopped before it finishes. |
 | Use language servers | Start language servers for text documents. On by default. See [Language Servers](#language-servers). |
@@ -426,7 +435,7 @@ Shortcuts use `Cmd` on macOS and `Ctrl` on Windows and Linux.
 
 | File | Location | Purpose |
 |------|----------|---------|
-| Settings | `~/.config/glowingcat/ocelotedit-settings.json` (Windows: `.config\glowingcat\ocelotedit-settings.json` in your user folder) | Fonts, tab settings, theme, colors, Ghostscript path, the size of the window and its panes, the recent files, and the saved license |
+| Settings | `~/.config/glowingcat/ocelotedit-settings.json` (Windows: `.config\glowingcat\ocelotedit-settings.json` in your user folder) | Fonts, tab settings, theme, colors, Ghostscript and image converter paths, the size of the window and its panes, the recent files, and the saved license |
 
 | Plugins | `~/.config/glowingcat/ocelotedit/plugins/` (Windows: `.config\glowingcat\ocelotedit\plugins` in your user folder) | The ZIP files and folders of your plugins (see [Plugins](#plugins)) |
 
@@ -456,7 +465,8 @@ OcelotEdit uses the network only when you ask: **Help > Check for Updates...** a
 | A PostScript file shows an error | The message from Ghostscript is shown. The file may have a mistake, or may need something a safe-mode run does not allow, such as writing a file. |
 | The preview says the file is too large | Previews stop at 100 MB. The file still opens in the editor. |
 | An SVG is not drawn | The markup may be invalid (the warning says so), or it may contain entity declarations. Pictures that link to other files are left out by design: embed them as `data:` URIs. |
-| A picture shows no preview | HEIC and AVIF are not supported. Other formats that fail are damaged or truncated. |
+| A HEIC, AVIF, or JPEG 2000 picture shows an install message | Install a converter as described under [Pictures](#pictures), or enter its location in **Settings**. Then select the file again. |
+| A picture shows no preview | The file may be damaged or truncated, or in a format OcelotEdit does not know. |
 | Accented letters look wrong | Use **File > Reopen with Encoding** and try another encoding, or choose the encoding of the text column in the hex editor. |
 | **Show as Text** asks about changing bytes | The file contains bytes that are not valid in the detected encoding, or its line endings are mixed. Saving from the text editor would change them. Stay in the hex editor to keep them exactly. |
 | **Format JSON or XML** says it is not available | The file has comments, a DOCTYPE, or text beside elements. Formatting would change its meaning. Use **Check** instead. |
