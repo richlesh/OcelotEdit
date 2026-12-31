@@ -6,7 +6,7 @@
 
 # OcelotEdit User Guide
 
-**Version 1.1.0**
+**Version 1.3.0**
 
 OcelotEdit is a file viewer and editor for developers, for macOS, Windows, and Linux. It opens source code, JSON, YAML, XML, INI, and Java Properties files with syntax highlighting, and switches any file between a text editor and a hex editor. Files that are not text open in the hex editor. Pictures, SVG drawings, PDF files, and PostScript files are drawn in a preview pane next to the editor, so you can look at a file and change its bytes in one window.
 
@@ -282,7 +282,7 @@ A plugin that cannot be loaded stays in the list, in gray, and its details say w
 
 Select one or more plugins (hold `Cmd` or `Ctrl`, or `Shift`, to select several) and press **Install Selected**. OcelotEdit downloads each plugin and checks it before installing: the size and checksum must match the list, and the ZIP must be the plugin that the list says it is. If one plugin fails, the others are still installed, and the message says which one failed and why. **Refresh** reads the list again.
 
-Where the plugins come from is set by the **Plugins repo URL** in [Settings](#settings). The default is `https://github.com/richlesh/OcelotEdit/releases/latest`, the address of the newest release of OcelotEdit on GitHub. When you press **Get Plugins...**, OcelotEdit asks that address where it leads. GitHub answers by redirecting to the page of the newest release (`.../releases/tag/1.1.0`), and OcelotEdit takes the files of that release (`.../releases/download/1.1.0/`). It looks in a `plugins` folder there first and then in the folder itself; on GitHub the files are side by side, so the second is the one found. An address that does not redirect is used as the folder directly. The address is read from the settings each time you press the button, so a change in Settings applies at once. It must start with `https://`.
+Where the plugins come from is set by the **Plugins repo URL** in [Settings](#settings). The default is `https://github.com/richlesh/OcelotEdit/releases/latest`, the address of the newest release of OcelotEdit on GitHub. When you press **Get Plugins...**, OcelotEdit asks that address where it leads. GitHub answers by redirecting to the page of the newest release (`.../releases/tag/1.3.0`), and OcelotEdit takes the files of that release (`.../releases/download/1.3.0/`). It looks in a `plugins` folder there first and then in the folder itself; on GitHub the files are side by side, so the second is the one found. An address that does not redirect is used as the folder directly. The address is read from the settings each time you press the button, so a change in Settings applies at once. It must start with `https://`.
 
 The window says "Cannot find the list of plugins online yet" if the release has no plugin list. Nothing is downloaded unless you press **Install Selected**.
 

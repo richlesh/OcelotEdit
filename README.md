@@ -1,6 +1,6 @@
 ![app_icon_256](app/src/main/resources/app_icon_256.png)
 
-# OcelotEdit 1.1.0
+# OcelotEdit 1.3.0
 
 A developer file viewer and editor for macOS, Windows and Linux. It shows source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switches between a text editor and a hex editor, and previews images, SVG, PDF and PostScript beside the editor. Binary files open in the hex editor. There is no AI assistant. The network is used only when you ask: to check for updates, and to read and download plugins from the Get Plugins list.
 
@@ -64,4 +64,4 @@ The release workflow writes it from the `LICENSE_SALT` repository secret. `gener
 
 [PLAN.md](PLAN.md) records the design and the order the work was done in.
 
-Run the **Build Native Packages** workflow with a version such as `1.1.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.
+Run the **Build Native Packages** workflow with a version such as `1.3.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.
