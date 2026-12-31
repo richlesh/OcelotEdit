@@ -1,0 +1,415 @@
+name: Build Native Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. 2.0.0)'
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  packages: write
+  pull-requests: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+            icon: app/src/main/resources/app_icon.icns
+            pkg_type: dmg
+            label: macos-arm64
+          - os: windows-latest
+            arch: x64
+            icon: app/src/main/resources/app_icon.ico
+            pkg_type: msi
+            label: windows-x64
+          - os: windows-11-arm
+            arch: arm64
+            icon: app/src/main/resources/app_icon.ico
+            pkg_type: msi
+            label: windows-arm64
+          - os: ubuntu-22.04
+            arch: x64
+            icon: app/src/main/resources/app_icon_256.png
+            pkg_type: deb
+            label: linux-x64-deb
+          - os: ubuntu-22.04
+            arch: x64
+            icon: app/src/main/resources/app_icon_256.png
+            pkg_type: rpm
+            label: linux-x64-rpm
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            icon: app/src/main/resources/app_icon_256.png
+            pkg_type: deb
+            label: linux-arm64-deb
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            icon: app/src/main/resources/app_icon_256.png
+            pkg_type: rpm
+            label: linux-arm64-rpm
+
+    runs-on: ${{ matrix.os }}
+    name: Package (${{ matrix.label }})
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: liberica
+          java-version: '21'
+          cache: maven
+
+      - name: Normalize version
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version }}"
+          echo "APP_VERSION=${VERSION#v}" >> $GITHUB_ENV
+
+      - name: Import Developer ID certificate (macOS)
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain
+          KEYCHAIN_PASSWORD=build-keychain-password
+          security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          echo "$CERTIFICATE_BASE64" | base64 --decode -o $RUNNER_TEMP/cert.p12
+          security import $RUNNER_TEMP/cert.p12 -k $KEYCHAIN_PATH -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychain -d user -s $KEYCHAIN_PATH
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+
+      - name: Generate License.java
+        shell: bash
+        env:
+          LICENSE_SALT: ${{ secrets.LICENSE_SALT }}
+        run: |
+          cat > app/src/main/java/com/glowingcat/ocelotedit/License.java <<EOF
+          /*
+           * (c) 2026 Glowing Cat Software
+           */
+          package com.glowingcat.ocelotedit;
+
+          class License {
+              static final String LICENSE_SALT = "${LICENSE_SALT}";
+          }
+          EOF
+
+      - name: Set Maven project version
+        shell: bash
+        run: mvn versions:set -DnewVersion="${{ env.APP_VERSION }}" -DprocessAllModules=true -DgenerateBackupPoms=false -q
+
+      - name: Build fat JAR
+        shell: bash
+        run: |
+          mvn clean package -DskipTests=true
+          mkdir -p lib
+          cp app/target/OcelotEdit-*.jar lib/
+          # Determine the actual jar filename for jpackage
+          JARFILE=$(ls lib/OcelotEdit-*.jar | head -1 | xargs basename)
+          echo "JARFILE=$JARFILE" >> $GITHUB_ENV
+
+      - name: Install RPM tools (Linux RPM)
+        if: matrix.pkg_type == 'rpm'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Install WiX Toolset (Windows)
+        if: runner.os == 'Windows'
+        # PowerShell, not bash: the windows-11-arm runner image has no unzip
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix314-binaries.zip
+          Expand-Archive -Path wix314-binaries.zip -DestinationPath wix -Force
+          "$PWD\wix" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Run jpackage
+        shell: bash
+        run: |
+          # Ensure WiX is on PATH for Windows builds
+          if [ -d "$GITHUB_WORKSPACE/wix" ]; then
+            export PATH="$GITHUB_WORKSPACE/wix:$PATH"
+          fi
+
+          JAVA_OPTS="--enable-native-access=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            jpackage \
+              --input lib \
+              --main-jar ${{ env.JARFILE }} \
+              --main-class com.glowingcat.ocelotedit.Main \
+              --name OcelotEdit \
+              --app-version "${{ env.APP_VERSION }}" \
+              --vendor "Glowing Cat" \
+              --copyright "(C) 2026 Glowing Cat" \
+              --description "A developer file viewer and editor with hex editing and previews" \
+              --icon "${{ matrix.icon }}" \
+              --add-modules ALL-MODULE-PATH \
+              --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
+              --java-options "$JAVA_OPTS" \
+              --type app-image
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            jpackage \
+              --input lib \
+              --main-jar ${{ env.JARFILE }} \
+              --main-class com.glowingcat.ocelotedit.Main \
+              --name OcelotEdit \
+              --app-version "${{ env.APP_VERSION }}" \
+              --vendor "Glowing Cat" \
+              --copyright "(C) 2026 Glowing Cat" \
+              --description "A developer file viewer and editor with hex editing and previews" \
+              --icon "${{ matrix.icon }}" \
+              --add-modules ALL-MODULE-PATH \
+              --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
+              --java-options "$JAVA_OPTS -Dawt.useSystemAAFontSettings=on" \
+              --type app-image
+
+            # Remove native sound libraries to eliminate libasound2 dependency
+            find OcelotEdit -name "libjsound*.so" -delete
+
+            # Remove bundled libjpeg to eliminate libjpeg-turbo8 dependency
+            find OcelotEdit -name "libjpeg*" -delete
+
+            # Package from the app-image
+            jpackage \
+              --app-image OcelotEdit \
+              --name OcelotEdit \
+              --app-version "${{ env.APP_VERSION }}" \
+              --vendor "Glowing Cat" \
+              --copyright "(C) 2026 Glowing Cat" \
+              --description "A developer file viewer and editor with hex editing and previews" \
+              --icon "${{ matrix.icon }}" \
+              --linux-app-category editors \
+              --linux-menu-group "Development;" \
+              --type ${{ matrix.pkg_type }}
+
+            # Fix deb dependencies: jpackage ignores --linux-package-deps when
+            # using --app-image, so rewrite the control file to remove auto-detected
+            # system library deps that aren't needed (app bundles its own runtime)
+            if [ "${{ matrix.pkg_type }}" = "deb" ]; then
+              DEB_FILE=$(ls ocelotedit_*.deb 2>/dev/null || ls ocelotedit*.deb 2>/dev/null)
+              if [ -n "$DEB_FILE" ]; then
+                TMPDIR=$(mktemp -d)
+                dpkg-deb -R "$DEB_FILE" "$TMPDIR"
+                sed -i 's/^Depends:.*/Depends: xdg-utils/' "$TMPDIR/DEBIAN/control"
+
+                # Ensure icon is installed to system icon directories
+                mkdir -p "$TMPDIR/usr/share/icons/hicolor/256x256/apps"
+                cp ${{ matrix.icon }} "$TMPDIR/usr/share/icons/hicolor/256x256/apps/ocelotedit.png"
+                mkdir -p "$TMPDIR/usr/share/pixmaps"
+                cp ${{ matrix.icon }} "$TMPDIR/usr/share/pixmaps/ocelotedit.png"
+
+                # Fix .desktop file: icon, categories, and install location
+                DESKTOP_FILE=$(find "$TMPDIR" -name "*.desktop" -type f | head -1)
+                if [ -n "$DESKTOP_FILE" ]; then
+                  sed -i 's|^Icon=.*|Icon=ocelotedit|' "$DESKTOP_FILE"
+                  # Ensure Categories line is present and correct
+                  if grep -q '^Categories=' "$DESKTOP_FILE"; then
+                    sed -i 's|^Categories=.*|Categories=Development;|' "$DESKTOP_FILE"
+                  else
+                    echo 'Categories=Development;' >> "$DESKTOP_FILE"
+                  fi
+                  # Ensure the .desktop file is in /usr/share/applications/
+                  mkdir -p "$TMPDIR/usr/share/applications"
+                  cp "$DESKTOP_FILE" "$TMPDIR/usr/share/applications/ocelotedit-OcelotEdit.desktop"
+                fi
+
+                # Add postinst script to update icon cache
+                cat > "$TMPDIR/DEBIAN/postinst" <<'POSTINST'
+          #!/bin/bash
+          # Update icon cache
+          if command -v gtk-update-icon-cache &>/dev/null; then
+            gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+          fi
+          exit 0
+          POSTINST
+                chmod 755 "$TMPDIR/DEBIAN/postinst"
+                dpkg-deb -b "$TMPDIR" "$DEB_FILE"
+                rm -rf "$TMPDIR"
+              fi
+            fi
+          else
+            # Windows: build in two steps so the launcher .exe icon is embedded
+            # (a single-step --type msi does not reliably embed it, leaving a
+            # blank icon in Explorer / Start menu / the installer). Build the
+            # app-image first with --icon, then build the installer from it.
+            # --win-per-user-install authors a fully per-user MSI (HKCU registry
+            # + dir components), so a no-admin install succeeds.
+            jpackage \
+              --input lib \
+              --main-jar ${{ env.JARFILE }} \
+              --main-class com.glowingcat.ocelotedit.Main \
+              --name OcelotEdit \
+              --app-version "${{ env.APP_VERSION }}" \
+              --vendor "Glowing Cat" \
+              --copyright "(C) 2026 Glowing Cat" \
+              --description "A developer file viewer and editor with hex editing and previews" \
+              --icon "${{ matrix.icon }}" \
+              --add-modules ALL-MODULE-PATH \
+              --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
+              --java-options "$JAVA_OPTS" \
+              --type app-image
+
+            # Package the installer from the app-image.
+            jpackage \
+              --app-image OcelotEdit \
+              --win-per-user-install \
+              --name OcelotEdit \
+              --app-version "${{ env.APP_VERSION }}" \
+              --vendor "Glowing Cat" \
+              --copyright "(C) 2026 Glowing Cat" \
+              --description "A developer file viewer and editor with hex editing and previews" \
+              --icon "${{ matrix.icon }}" \
+              --win-menu \
+              --win-shortcut \
+              --type ${{ matrix.pkg_type }}
+          fi
+
+      - name: Sign and notarize (macOS)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY_FILE=$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8
+          echo "${{ secrets.APPLE_API_KEY }}" > "$KEY_FILE"
+          IDENTITY="Developer ID Application: ${{ secrets.APPLE_SIGNING_IDENTITY }}"
+
+          # Sign all nested dylibs and executables first
+          find OcelotEdit.app -type f \( -name "*.dylib" -o -name "*.jnilib" -o -perm +111 \) | while read f; do
+            codesign --force --options runtime --timestamp --entitlements entitlements.plist --sign "$IDENTITY" --keychain $RUNNER_TEMP/build.keychain "$f"
+          done
+
+          # Sign native libraries inside the fat JAR (Apple notarization inspects JAR contents)
+          JAR_PATH=$(find OcelotEdit.app/Contents/app -name "*.jar" | head -1)
+          if [ -n "$JAR_PATH" ]; then
+            TMPJAR=$(mktemp -d)
+            cd "$TMPJAR"
+            jar xf "$OLDPWD/$JAR_PATH"
+            find . -name "*.dylib" -o -name "*.jnilib" | while read f; do
+              codesign --force --options runtime --timestamp --entitlements "$OLDPWD/entitlements.plist" --sign "$IDENTITY" --keychain $RUNNER_TEMP/build.keychain "$f"
+            done
+            jar cf "$OLDPWD/$JAR_PATH" .
+            cd "$OLDPWD"
+            rm -rf "$TMPJAR"
+          fi
+
+          # Sign the app bundle
+          codesign --force --options runtime --timestamp --entitlements entitlements.plist --sign "$IDENTITY" --keychain $RUNNER_TEMP/build.keychain OcelotEdit.app
+
+          # Verify signature
+          codesign --verify --deep --strict OcelotEdit.app
+
+          # Create DMG with Applications alias and volume icon
+          DMG_DIR=dmg_contents
+          mkdir -p "$DMG_DIR"
+          cp -R OcelotEdit.app "$DMG_DIR/"
+          ln -s /Applications "$DMG_DIR/Applications"
+          cp app/src/main/resources/app_icon.icns "$DMG_DIR/.VolumeIcon.icns"
+
+          hdiutil create -volname OcelotEdit -srcfolder "$DMG_DIR" -ov -format UDRW /tmp/ocelotedit-rw.dmg
+          hdiutil attach /tmp/ocelotedit-rw.dmg -mountpoint /tmp/dmg-vol
+          SetFile -a C /tmp/dmg-vol || true
+          hdiutil detach /tmp/dmg-vol
+          hdiutil convert /tmp/ocelotedit-rw.dmg -format UDZO -o OcelotEdit-${APP_VERSION}.dmg
+
+          # Sign the DMG
+          codesign --force --timestamp --sign "$IDENTITY" --keychain $RUNNER_TEMP/build.keychain OcelotEdit-${APP_VERSION}.dmg
+
+          # Notarize
+          xcrun notarytool submit OcelotEdit-${APP_VERSION}.dmg \
+            --key "$KEY_FILE" \
+            --key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
+            --wait | tee notarize_output.txt
+
+          # Fetch log if notarization failed
+          if grep -q "Invalid" notarize_output.txt; then
+            SUBMISSION_ID=$(grep "id:" notarize_output.txt | head -1 | awk '{print $2}')
+            xcrun notarytool log "$SUBMISSION_ID" \
+              --key "$KEY_FILE" \
+              --key-id "$APPLE_API_KEY_ID" \
+              --issuer "$APPLE_API_ISSUER" || true
+            exit 1
+          fi
+
+          # Staple
+          xcrun stapler staple OcelotEdit-${APP_VERSION}.dmg
+
+      - name: Build Inno Setup installer (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install innosetup --no-progress -y
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$ISCC" ]; then ISCC="/c/Program Files/Inno Setup 6/ISCC.exe"; fi
+          # OcelotEdit/ is the jpackage app-image created in the previous step.
+          # Git Bash (MSYS) rewrites args that start with "/" into Windows paths, which made
+          # ISCC see "/DAppVersion=..." as extra script filenames. Disable that conversion.
+          export MSYS_NO_PATHCONV=1
+          export MSYS2_ARG_CONV_EXCL="*"
+          "$ISCC" "/DAppVersion=${{ env.APP_VERSION }}" "/DArch=${{ matrix.arch }}" "packaging/windows/ocelotedit.iss"
+          ls -l *.exe
+
+      - name: Azure login (Windows)
+        if: runner.os == 'Windows'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign installer (Windows)
+        if: runner.os == 'Windows'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERTIFICATE_PROFILE_NAME }}
+          files-folder: ${{ github.workspace }}
+          files-folder-filter: msi,exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Rename package with architecture
+        shell: bash
+        run: |
+          for f in *.dmg; do [ -f "$f" ] && mv "$f" "${f%.dmg}-${{ matrix.arch }}.dmg" || true; done
+          for f in *.msi; do [ -f "$f" ] && mv "$f" "${f%.msi}-${{ matrix.arch }}.msi" || true; done
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OcelotEdit-${{ matrix.label }}
+          path: |
+            *.dmg
+            *.msi
+            *.exe
+            *.deb
+            *.rpm
+
+      - name: Attach to release
+        if: inputs.version != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.version }}
+          name: OcelotEdit ${{ inputs.version }}
+          files: |
+            *.dmg
+            *.msi
+            *.exe
+            *.deb
+            *.rpm

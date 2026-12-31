@@ -1,0 +1,29 @@
+# Maven
+target/
+
+# IntelliJ IDEA
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Compiled class files
+*.class
+
+# Log files
+*.log
+
+# Package files
+*.jar
+*.war
+*.zip
+*.tar.gz
+
+# License salt (secret; written by CI from a secret) and key generator (kept local)
+app/src/main/java/com/glowingcat/ocelotedit/License.java
+generate_license_key.py
+
+
+# Large icon source art
+*.acorn
