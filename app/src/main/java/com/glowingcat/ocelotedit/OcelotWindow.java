@@ -151,6 +151,8 @@ public class OcelotWindow {
         if (confirmClose()) {
             saveWindowState();
             frame.dispose();
+            // Some platforms report the window closed a moment after dispose() returns; it is gone now
+            openInstances.remove(this);
         }
     }
 
