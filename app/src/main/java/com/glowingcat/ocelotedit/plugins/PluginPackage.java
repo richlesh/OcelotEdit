@@ -141,14 +141,17 @@ public final class PluginPackage {
         }
     }
 
-    /** The file inside the folder, or null if it is missing, is not a file, or reaches outside through a link. */
+    /**
+     * The file inside the folder, or null if it is missing, is not a file, or reaches outside through a link.
+     * Real paths are used because File.getCanonicalFile does not resolve symbolic links on Windows.
+     */
     private File folderFile(String p) {
         try {
-            File base = location.getCanonicalFile();
-            File f = new File(base, p).getCanonicalFile();
-            if (!f.getPath().startsWith(base.getPath() + File.separator) || !f.isFile()) return null;
-            return f;
-        } catch (IOException e) {
+            java.nio.file.Path base = location.toPath().toRealPath();
+            java.nio.file.Path f = base.resolve(p).toRealPath();
+            if (!f.startsWith(base) || !java.nio.file.Files.isRegularFile(f)) return null;
+            return f.toFile();
+        } catch (IOException | RuntimeException e) {
             return null;
         }
     }

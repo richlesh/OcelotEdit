@@ -269,9 +269,10 @@ public class PluginWindowTest extends WindowTestBase {
                 "plugin.json", PluginFiles.manifest("ctx", "Ctx", "{\"label\":\"Context\",\"function\":\"f\"}"),
                 "main.js", "function f(t, o, c) { return [c.fileName, c.selection, c.syntax, c.lineEnding, t].join('|'); }"));
         OcelotWindow w = newWindow();
-        assertTrue(onEdt(() -> w.openFile(file("notes.json", "{}"))));
+        // A file with no line break at all gets the system's line ending, so the test file has one
+        assertTrue(onEdt(() -> w.openFile(file("notes.json", "{}\n"))));
         run(w, "Plugins", "Context");
-        assertEquals("notes.json|false|text/json|LF|{}", text(w));
+        assertEquals("notes.json|false|text/json|LF|{}\n", text(w));
     }
 
     // ------------------------------------------------------------ Manage Plugins
