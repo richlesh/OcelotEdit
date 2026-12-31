@@ -31,58 +31,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 /** Drives real windows. Skipped when there is no display. */
-public class OcelotWindowTest {
-
-    private String oldHome;
-    private Path home;
-    private final List<String> errors = new ArrayList<>();
-
-    @Before
-    public void setUp() throws Exception {
-        Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
-        oldHome = System.getProperty("user.home");
-        home = Files.createTempDirectory("ocelot-home");
-        System.setProperty("user.home", home.toString());
-        Preferences.resetSharedState();
-        OcelotWindow.lastWindowClosed = () -> { };
-        OcelotWindow.openErrorReporter = (parent, message) -> errors.add(message);
-        onEdt(() -> { Main.installLookAndFeel(false); return null; });
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (oldHome == null) return;
-        onEdt(() -> {
-            for (OcelotWindow w : new ArrayList<>(OcelotWindow.openInstances)) w.frame().dispose();
-            return null;
-        });
-        System.setProperty("user.home", oldHome);
-        Preferences.resetSharedState();
-    }
-
-    private static <T> T onEdt(Callable<T> c) throws Exception {
-        AtomicReference<T> result = new AtomicReference<>();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                result.set(c.call());
-            } catch (Throwable t) {
-                failure.set(t);
-            }
-        });
-        if (failure.get() != null) throw new AssertionError(failure.get());
-        return result.get();
-    }
-
-    private OcelotWindow newWindow() throws Exception {
-        return onEdt(OcelotWindow::new);
-    }
-
-    private File file(String name, String content) throws Exception {
-        File f = new File(Files.createTempDirectory("ocelot-files").toFile(), name);
-        Files.writeString(f.toPath(), content);
-        return f;
-    }
+public class OcelotWindowTest extends WindowTestBase {
 
     private static List<String> menuNames(OcelotWindow w) {
         JMenuBar bar = w.menuBar();
@@ -91,24 +40,12 @@ public class OcelotWindowTest {
         return names;
     }
 
-    private static JMenuItem find(OcelotWindow w, String menu, String item) {
-        JMenuBar bar = w.menuBar();
-        for (int i = 0; i < bar.getMenuCount(); i++) {
-            JMenu m = bar.getMenu(i);
-            if (!m.getText().equals(menu)) continue;
-            for (int k = 0; k < m.getItemCount(); k++) {
-                if (m.getItem(k) != null && m.getItem(k).getText().equals(item)) return m.getItem(k);
-            }
-        }
-        throw new AssertionError("No menu item " + menu + " > " + item);
-    }
-
     @Test
     public void aNewWindowIsEmptyAndHasTheExpectedMenus() throws Exception {
         OcelotWindow w = newWindow();
         List<String> names = menuNames(w);
         if (names.get(0).equals("OcelotEdit")) names = names.subList(1, names.size());
-        assertEquals(List.of("File", "View", "Window", "Help"), names);
+        assertEquals(List.of("File", "Edit", "Search", "View", "Window", "Help"), names);
         assertTrue(w.openFiles().isEmpty());
         assertNull(w.selectedFile());
         assertEquals("OcelotEdit", w.frame().getTitle());
@@ -177,8 +114,8 @@ public class OcelotWindowTest {
         assertFalse(onEdt(() -> w.openFile(dir)));
         assertFalse(onEdt(() -> w.openFile(new File(dir, "missing.txt"))));
         assertTrue(w.openFiles().isEmpty());
-        assertEquals(2, errors.size());
-        assertTrue(errors.get(0), errors.get(0).contains("folder"));
+        assertEquals(2, prompts.errors.size());
+        assertTrue(prompts.errors.get(0), prompts.errors.get(0).contains("folder"));
     }
 
     @Test
@@ -221,7 +158,7 @@ public class OcelotWindowTest {
     public void thePreviewKeepsItsWidthWhenHiddenAndShownAgain() throws Exception {
         OcelotWindow w = newWindow();
         onEdt(() -> {
-            w.frame().setSize(1200, 700);
+            w.frame().setSize(900, 560);
             w.frame().validate();
             w.layoutPanes();
             return null;
@@ -282,15 +219,15 @@ public class OcelotWindowTest {
     public void closingAWindowRemembersItsSizeAndPreviewState() throws Exception {
         OcelotWindow w = newWindow();
         onEdt(() -> {
-            w.frame().setSize(1111, 777);
+            w.frame().setSize(900, 560);
             w.setPreviewVisible(false);
             w.frame().dispatchEvent(new WindowEvent(w.frame(), WindowEvent.WINDOW_CLOSING));
             return null;
         });
         Preferences p = Preferences.load();
-        assertEquals(1111, p.getWindowWidth());
+        assertEquals(900, p.getWindowWidth());
         assertTrue(p.getPreviewWidth() >= 100);
-        assertEquals(777, p.getWindowHeight());
+        assertEquals(560, p.getWindowHeight());
         assertFalse(p.isPreviewVisible());
         assertFalse(OcelotWindow.openInstances.contains(w));
     }

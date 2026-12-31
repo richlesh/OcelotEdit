@@ -13,8 +13,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * Stands in the editor area until the text and hex editors exist: shows what is known about
- * the selected file, or a hint when nothing is open.
+ * Fills the editor area when there is no text editor to show: nothing is open, or the selected
+ * file is not text. Until the hex editor exists it says what the file is.
  */
 final class FileInfoPanel extends JPanel {
 
@@ -35,20 +35,35 @@ final class FileInfoPanel extends JPanel {
         box.add(Box.createVerticalStrut(10));
         box.add(details);
         add(box);
-        show(null);
+        showNothing();
     }
 
-    void show(File file) {
-        if (file == null) {
-            title.setText("No file open");
-            details.setText("<html><div style='text-align:center'>Use File &gt; Open, or drop files on this window.</div></html>");
-            return;
-        }
+    void showNothing() {
+        title.setText("No file open");
+        details.setText("<html><div style='text-align:center'>Use File &gt; Open or File &gt; New, or drop files on this window.</div></html>");
+    }
+
+    /** Describes a file that does not open in the text editor. */
+    void showFile(OpenFile f) {
+        File file = f.file();
         String modified = Instant.ofEpochMilli(file.lastModified()).atZone(ZoneId.systemDefault()).format(WHEN);
         title.setText(file.getName());
         details.setText("<html><div style='text-align:center'>" + escape(file.getAbsolutePath()) + "<br>"
                 + size(file.length()) + " &middot; modified " + modified + "<br><br>"
-                + "<i>The text and hex editors arrive in the next phases.</i></div></html>");
+                + escape(reason(f)) + "<br>"
+                + "<i>The hex editor arrives in the next phase.</i></div></html>");
+    }
+
+    private static String reason(OpenFile f) {
+        FileKind kind = f.kind();
+        if (kind.isText()) {
+            return "This file is larger than " + size(TextDocument.MAX_BYTES) + ", the most the text editor opens.";
+        }
+        return switch (kind) {
+            case RASTER_IMAGE -> "This is a bitmap image.";
+            case PDF -> "This is a PDF document.";
+            default -> "This is a binary file, not text.";
+        };
     }
 
     static String size(long bytes) {

@@ -3,6 +3,8 @@
  */
 package com.glowingcat.ocelotedit;
 
+import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.datatransfer.DataFlavor;
@@ -10,42 +12,72 @@ import java.awt.datatransfer.Transferable;
 import java.awt.event.*;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * An OcelotEdit window: a list of open files on the left, the editor in the middle and a
- * preview that can be shown or hidden on the right.
+ * An OcelotEdit window: a list of open files on the left, the editor in the middle with a status
+ * bar under it, and a preview that can be shown or hidden on the right.
  */
 public class OcelotWindow {
 
     static final List<OcelotWindow> openInstances = new ArrayList<>();
+
     /** What happens when the last window closes. Tests replace it so the test JVM stays alive. */
     static Runnable lastWindowClosed = () -> System.exit(0);
-    /** How a file that cannot be opened is reported. Tests replace it so no dialog blocks them. */
-    static java.util.function.BiConsumer<Component, String> openErrorReporter = (parent, message) ->
-            JOptionPane.showMessageDialog(parent, message, "Open", JOptionPane.ERROR_MESSAGE);
+
+    /** The questions put to the user. Tests replace it so no dialog blocks them. */
+    static Prompts prompts = new Prompts.Swing();
+
     private static final boolean IS_MAC = System.getProperty("os.name", "").toLowerCase().contains("mac");
+    private static final String INFO_CARD = "info";
 
     private final JFrame frame;
-    private final Preferences preferences;
+    private Preferences preferences;
 
     private final DefaultListModel<OpenFile> files = new DefaultListModel<>();
     private final JList<OpenFile> fileList = new JList<>(files);
-    private final FileInfoPanel editorArea = new FileInfoPanel();
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel editorHost = new JPanel(cardLayout);
+    private final FileInfoPanel infoPanel = new FileInfoPanel();
+    private final Map<OpenFile, String> cards = new HashMap<>();
+    private final EditorStatusBar statusBar;
     private final JPanel previewPanel = new JPanel(new GridBagLayout());
+    private final javax.swing.Timer countsTimer;
     private JSplitPane leftSplit;
     private JSplitPane rightSplit;
     private JLabel filePathLabel;
+    private JToggleButton wordWrapToggle;
+    private JToggleButton invisiblesToggle;
     private JToggleButton previewToggle;
     private JToggleButton darkModeToggle;
     private boolean previewVisible;
+    private boolean wordWrap;
+    private boolean invisibles;
     private int lastPreviewWidth = -1;
+    private int untitledCount;
     private boolean openInProgress;
+    private boolean checkingExternalChanges;
+    private FindDialog findDialog;
+    private ReplaceDialog replaceDialog;
+
+    /** The paper, orientation and margins chosen in Page Setup, shared by all windows. */
+    private static java.awt.print.PageFormat pageFormat;
 
     public OcelotWindow() {
         preferences = Preferences.load();
         previewVisible = preferences.isPreviewVisible();
+
+        statusBar = new EditorStatusBar(new EditorStatusBar.Listener() {
+            @Override public void syntaxChosen(String style) { setSyntaxOfSelected(style); }
+            @Override public void encodingChosen(TextEncoding encoding) { setEncodingOfSelected(encoding); }
+            @Override public void lineEndingChosen(String lineEnding) { setLineEndingOfSelected(lineEnding); }
+        });
+        countsTimer = new javax.swing.Timer(150, e -> updateCounts());
+        countsTimer.setRepeats(false);
 
         frame = new JFrame("OcelotEdit");
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -54,6 +86,11 @@ public class OcelotWindow {
             public void windowOpened(WindowEvent e) {
                 // The window has a size now, so the dividers can be placed
                 SwingUtilities.invokeLater(OcelotWindow.this::layoutPanes);
+            }
+
+            @Override
+            public void windowActivated(WindowEvent e) {
+                SwingUtilities.invokeLater(OcelotWindow.this::checkForExternalChanges);
             }
 
             @Override
@@ -79,7 +116,7 @@ public class OcelotWindow {
         buildLayout();
         installFileDrop();
         applyPreferences();
-        updateSelection();
+        showSelected();
 
         frame.setLocationRelativeTo(null);
         // Registered at once, not when the OS reports the window open, so code that opens
@@ -117,16 +154,10 @@ public class OcelotWindow {
         }
     }
 
-    /** Asks about unsaved files. Returns false if the user cancels. */
+    /** Asks about unsaved files, one at a time. Returns false if the user cancels. */
     boolean confirmClose() {
-        for (int i = 0; i < files.size(); i++) {
-            OpenFile f = files.get(i);
-            if (f.isDirty()) {
-                int result = JOptionPane.showConfirmDialog(frame,
-                        f.name() + " has unsaved changes. Close it anyway?",
-                        "Unsaved Changes", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-                if (result != JOptionPane.OK_OPTION) return false;
-            }
+        for (OpenFile f : openFiles()) {
+            if (f.isDirty() && !askAboutUnsaved(f)) return false;
         }
         return true;
     }
@@ -139,13 +170,15 @@ public class OcelotWindow {
         System.exit(0);
     }
 
+    /** Remembers the window's size and dividers without touching any other setting. */
     private void saveWindowState() {
-        preferences.setWindowWidth(frame.getWidth());
-        preferences.setWindowHeight(frame.getHeight());
-        preferences.setFileListDivider(leftSplit.getDividerLocation());
-        preferences.setPreviewWidth(previewVisible ? previewWidth() : Math.max(lastPreviewWidth, 100));
-        preferences.setPreviewVisible(previewVisible);
-        preferences.save();
+        Preferences p = Preferences.load();
+        p.setWindowWidth(frame.getWidth());
+        p.setWindowHeight(frame.getHeight());
+        p.setFileListDivider(leftSplit.getDividerLocation());
+        p.setPreviewWidth(previewVisible ? previewWidth() : Math.max(lastPreviewWidth, 100));
+        p.setPreviewVisible(previewVisible);
+        p.save();
     }
 
     // =========================================================================
@@ -162,6 +195,12 @@ public class OcelotWindow {
         return fileList.getSelectedValue();
     }
 
+    /** The text editor state of the selected file, or null. */
+    TextDocument selectedDocument() {
+        OpenFile f = selectedFile();
+        return f == null ? null : f.document();
+    }
+
     /**
      * Opens a file: selects it if it is already in this window, brings the other window forward
      * if it is open there, and otherwise adds it to the list. Returns false if it cannot be read.
@@ -169,7 +208,7 @@ public class OcelotWindow {
     boolean openFile(File file) {
         OpenFile entry = new OpenFile(file);
         if (!entry.canonical().isFile() || !entry.canonical().canRead()) {
-            openErrorReporter.accept(frame, "Cannot open " + file.getName()
+            prompts.error(frame, "Open", "Cannot open " + file.getName()
                     + (entry.canonical().isDirectory() ? ": it is a folder." : "."));
             return false;
         }
@@ -185,6 +224,19 @@ public class OcelotWindow {
                 return true;
             }
         }
+        FileKind kind = FileKind.detect(entry.file());
+        entry.setKind(kind);
+        if (kind.isText() && entry.canonical().length() <= TextDocument.MAX_BYTES) {
+            try {
+                FileText.Decoded d = FileText.read(entry.canonical().toPath());
+                TextDocument doc = newDocument(entry);
+                doc.setSyntax(Syntaxes.styleFor(entry.name(), firstLine(d.text())));
+                doc.load(d.text(), d.encoding(), d.lineEnding(), entry.file().lastModified());
+            } catch (IOException | RuntimeException e) {
+                prompts.error(frame, "Open", "Error reading " + file.getName() + ": " + e.getMessage());
+                return false;
+            }
+        }
         files.addElement(entry);
         fileList.setSelectedIndex(files.size() - 1);
         fileList.ensureIndexIsVisible(files.size() - 1);
@@ -192,38 +244,89 @@ public class OcelotWindow {
         return true;
     }
 
+    /** Starts a new, empty document that has no file yet. */
+    OpenFile newFile() {
+        untitledCount++;
+        OpenFile entry = OpenFile.untitled(untitledCount == 1 ? "Untitled" : "Untitled " + untitledCount);
+        TextDocument doc = newDocument(entry);
+        doc.load("", TextEncoding.UTF_8, FileText.systemLineEnding(), 0);
+        files.addElement(entry);
+        fileList.setSelectedIndex(files.size() - 1);
+        return entry;
+    }
+
+    private static String firstLine(String text) {
+        int end = text.indexOf('\n');
+        return end < 0 ? text : text.substring(0, end);
+    }
+
+    /** Creates the editor for an entry and wires it to the window. */
+    private TextDocument newDocument(OpenFile entry) {
+        TextDocument doc = new TextDocument(preferences, preferences.isDarkMode(), () -> edited(entry));
+        doc.setWordWrap(wordWrap);
+        doc.setInvisiblesVisible(invisibles);
+        doc.textArea().addCaretListener(e -> {
+            if (entry == selectedFile()) {
+                updatePosition();
+                countsTimer.restart();
+            }
+        });
+        String card = "doc" + System.identityHashCode(entry);
+        editorHost.add(doc.component(), card);
+        cards.put(entry, card);
+        entry.setDocument(doc);
+        return doc;
+    }
+
+    private void edited(OpenFile entry) {
+        if (!entry.isDirty()) {
+            entry.setDirty(true);
+            fileList.repaint();
+        }
+        if (entry == selectedFile()) countsTimer.restart();
+    }
+
     private int indexOf(File canonical) {
         for (int i = 0; i < files.size(); i++) {
-            if (files.get(i).canonical().equals(canonical)) return i;
+            File c = files.get(i).canonical();
+            if (c != null && c.equals(canonical)) return i;
         }
         return -1;
     }
 
-    /** Removes a file from the list, asking first if it has unsaved changes. */
-    void closeFile(OpenFile f) {
-        if (f == null) return;
-        if (f.isDirty()) {
-            int result = JOptionPane.showConfirmDialog(frame, f.name() + " has unsaved changes. Close it anyway?",
-                    "Unsaved Changes", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (result != JOptionPane.OK_OPTION) return;
-        }
+    /**
+     * Closes a file, asking first what to do with unsaved changes. Returns false if the user
+     * cancelled or the changes could not be saved.
+     */
+    boolean closeFile(OpenFile f) {
+        if (f == null) return false;
+        if (f.isDirty() && !askAboutUnsaved(f)) return false;
         int index = files.indexOf(f);
         files.removeElement(f);
+        String card = cards.remove(f);
+        if (card != null && f.document() != null) editorHost.remove(f.document().component());
+        f.setDocument(null);
         if (!files.isEmpty()) fileList.setSelectedIndex(Math.min(index, files.size() - 1));
-        updateSelection();
+        showSelected();
+        return true;
+    }
+
+    private boolean askAboutUnsaved(OpenFile f) {
+        fileList.setSelectedValue(f, true);
+        switch (prompts.confirmSave(frame, f.name())) {
+            case SAVE:
+                return saveFile(f);
+            case DISCARD:
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void closeOthers(OpenFile keep) {
         for (OpenFile f : openFiles()) {
-            if (f != keep) closeFile(f);
+            if (f != keep && !closeFile(f)) return;
         }
-    }
-
-    private void updateSelection() {
-        OpenFile f = fileList.getSelectedValue();
-        editorArea.show(f == null ? null : f.file());
-        filePathLabel.setText(f == null ? " " : f.file().getAbsolutePath());
-        frame.setTitle(f == null ? "OcelotEdit" : "OcelotEdit - " + f.name());
     }
 
     private void openFileDialog() {
@@ -267,12 +370,329 @@ public class OcelotWindow {
     }
 
     // =========================================================================
+    // Saving and reloading
+    // =========================================================================
+
+    /** Saves the file, asking for a name if it has none. Returns false if nothing was saved. */
+    boolean saveFile(OpenFile f) {
+        if (f == null || f.document() == null) return false;
+        return f.isUntitled() ? saveFileAs(f) : write(f, f.file());
+    }
+
+    /** Asks for a name and saves the file there. Returns false if cancelled or not saved. */
+    boolean saveFileAs(OpenFile f) {
+        if (f == null || f.document() == null) return false;
+        File dir = f.isUntitled() ? null : f.file().getParentFile();
+        File target = prompts.chooseSaveFile(frame, f.name(), dir);
+        if (target == null) return false;
+        return saveTo(f, target);
+    }
+
+    /** Saves the file at {@code target}, which becomes the file's name. */
+    boolean saveTo(OpenFile f, File target) {
+        OpenFile probe = new OpenFile(target);
+        for (OcelotWindow w : openInstances) {
+            int index = w.indexOf(probe.canonical());
+            if (index >= 0 && w.files.get(index) != f) {
+                prompts.error(frame, "Save As", target.getName() + " is already open in another document. Close it first.");
+                return false;
+            }
+        }
+        return write(f, target);
+    }
+
+    private boolean write(OpenFile f, File target) {
+        TextDocument doc = f.document();
+        String text = doc.text();
+        if (!FileText.canEncode(text, doc.encoding().charset()) && !prompts.confirmLossy(frame, doc.encoding().label())) {
+            return false;
+        }
+        try {
+            Files.write(target.toPath(), FileText.encode(text, doc.encoding(), doc.lineEnding()));
+        } catch (IOException | RuntimeException ex) {
+            // Report any failure: an uncaught exception here would leave the file silently unsaved
+            prompts.error(frame, "Save", "Error saving file: " + ex.getMessage());
+            return false;
+        }
+        boolean newName = f.isUntitled() || !target.getAbsoluteFile().equals(f.file());
+        if (newName) {
+            f.setFile(target);
+            // A new name can mean a new kind of file, so a document still in plain text gets its mode now
+            if (org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_NONE.equals(doc.syntax())) {
+                doc.setSyntax(Syntaxes.styleFor(f.name(), firstLine(text)));
+            }
+            Preferences.addRecentFile(f.file());
+        }
+        doc.setLastModifiedOnDisk(target.lastModified());
+        f.setDirty(false);
+        fileList.repaint();
+        showSelectedChrome();
+        return true;
+    }
+
+    /** File > Revert to Saved: reads the file again, after asking if there are unsaved changes. */
+    void revertFile(OpenFile f) {
+        if (f == null || f.document() == null || f.isUntitled()) return;
+        if (f.isDirty() && !prompts.confirmRevert(frame, f.name())) return;
+        readFromDisk(f, null);
+    }
+
+    /** Re-reads the file interpreting its bytes in the given encoding, for a file that was detected wrongly. */
+    void reopenWithEncoding(OpenFile f, TextEncoding encoding) {
+        if (f == null || f.document() == null || f.isUntitled()) return;
+        if (f.isDirty() && !prompts.confirmRevert(frame, f.name())) return;
+        readFromDisk(f, encoding);
+    }
+
+    private boolean readFromDisk(OpenFile f, TextEncoding forced) {
+        try {
+            FileText.Decoded d = FileText.decode(Files.readAllBytes(f.file().toPath()), forced);
+            f.document().load(d.text(), d.encoding(), d.lineEnding(), f.file().lastModified());
+            f.setDirty(false);
+            fileList.repaint();
+            showSelectedChrome();
+            return true;
+        } catch (IOException ex) {
+            prompts.error(frame, "Reload", "Error reading file: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Looks for open files whose modification time on disk differs from the last time this window
+     * read or wrote them, and asks whether to reload each one. Called when the window is activated.
+     */
+    void checkForExternalChanges() {
+        if (checkingExternalChanges) return; // the dialogs re-activate the window
+        checkingExternalChanges = true;
+        try {
+            for (OpenFile f : openFiles()) {
+                TextDocument doc = f.document();
+                if (doc == null || f.isUntitled() || !f.file().isFile()) continue;
+                long onDisk = f.file().lastModified();
+                if (onDisk == doc.lastModifiedOnDisk()) continue;
+                // Ask once per change, even if the user declines
+                doc.setLastModifiedOnDisk(onDisk);
+                if (prompts.confirmReload(frame, f.name(), f.isDirty())) readFromDisk(f, null);
+            }
+        } finally {
+            checkingExternalChanges = false;
+        }
+    }
+
+    // =========================================================================
+    // Selection, status bar
+    // =========================================================================
+
+    private void showSelected() {
+        OpenFile f = selectedFile();
+        if (f == null) {
+            cardLayout.show(editorHost, INFO_CARD);
+            infoPanel.showNothing();
+        } else if (f.document() != null) {
+            cardLayout.show(editorHost, cards.get(f));
+            RSyntaxTextArea area = f.document().textArea();
+            SwingUtilities.invokeLater(area::requestFocusInWindow);
+            if (findDialog != null) findDialog.setTextArea(area);
+            if (replaceDialog != null) replaceDialog.setTextArea(area);
+        } else {
+            cardLayout.show(editorHost, INFO_CARD);
+            infoPanel.showFile(f);
+        }
+        showSelectedChrome();
+    }
+
+    /** Title, path and status bar for the selected file. */
+    private void showSelectedChrome() {
+        OpenFile f = selectedFile();
+        filePathLabel.setText(f == null ? " " : f.isUntitled() ? "(not saved yet)" : f.file().getAbsolutePath());
+        frame.setTitle(f == null ? "OcelotEdit" : "OcelotEdit - " + f.name());
+        updateStatusBar();
+    }
+
+    private void updateStatusBar() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) {
+            statusBar.clear();
+            return;
+        }
+        OpenFile f = selectedFile();
+        statusBar.enableChoices();
+        statusBar.setSyntax(doc.syntax());
+        statusBar.setEncoding(doc.encoding());
+        statusBar.setLineEnding(doc.lineEnding());
+        statusBar.setSaved(f.isUntitled() || !f.file().exists() ? null : doc.lastModifiedOnDisk());
+        updatePosition();
+        updateCounts();
+    }
+
+    private void updatePosition() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        int[] lc = doc.lineAndColumn();
+        statusBar.setPosition(lc[0], lc[1]);
+    }
+
+    /** Counts the selection if there is one, otherwise the whole document. */
+    private void updateCounts() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        String selected = doc.textArea().getSelectedText();
+        boolean selection = selected != null && !selected.isEmpty();
+        String text = selection ? selected : doc.text();
+        statusBar.setCounts(selection, text.length(), TextTools.words(text),
+                selection ? TextTools.lines(text) : doc.textArea().getLineCount());
+    }
+
+    void setSyntaxOfSelected(String style) {
+        TextDocument doc = selectedDocument();
+        if (doc == null || style.equals(doc.syntax())) return;
+        doc.setSyntax(style);
+        updateStatusBar();
+    }
+
+    /** The encoding is used when the file is saved, so changing it counts as an unsaved change. */
+    void setEncodingOfSelected(TextEncoding encoding) {
+        TextDocument doc = selectedDocument();
+        if (doc == null || encoding.equals(doc.encoding())) return;
+        doc.setEncoding(encoding);
+        markEdited();
+    }
+
+    void setLineEndingOfSelected(String lineEnding) {
+        TextDocument doc = selectedDocument();
+        if (doc == null || lineEnding.equals(doc.lineEnding())) return;
+        doc.setLineEnding(lineEnding);
+        markEdited();
+    }
+
+    private void markEdited() {
+        OpenFile f = selectedFile();
+        if (f != null) {
+            f.setDirty(true);
+            fileList.repaint();
+        }
+        updateStatusBar();
+    }
+
+    // =========================================================================
+    // Editing commands
+    // =========================================================================
+
+    /** Moves the caret to a line of the selected document. Returns false if there is none. */
+    boolean goToLine(int line) {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return false;
+        doc.goToLine(line);
+        return true;
+    }
+
+    private void promptGoToLine() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        String answer = prompts.askLine(frame, doc.textArea().getLineCount());
+        if (answer == null) return;
+        try {
+            doc.goToLine(Integer.parseInt(answer.strip()));
+        } catch (NumberFormatException e) {
+            Toolkit.getDefaultToolkit().beep();
+        }
+    }
+
+    private void convertTabs(boolean toSpaces) {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        String text = doc.text();
+        String converted = toSpaces ? TextTools.tabsToSpaces(text, preferences.getTabSize())
+                : TextTools.leadingSpacesToTabs(text, preferences.getTabSize());
+        if (converted.equals(text)) return;
+        RSyntaxTextArea area = doc.textArea();
+        int caret = area.getCaretPosition();
+        area.beginAtomicEdit();
+        try {
+            area.replaceRange(converted, 0, text.length());
+        } finally {
+            area.endAtomicEdit();
+        }
+        area.setCaretPosition(Math.min(caret, converted.length()));
+    }
+
+    private void showFindDialog() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        if (findDialog == null) findDialog = new FindDialog(frame, doc.textArea());
+        else findDialog.setTextArea(doc.textArea());
+        findDialog.setVisible(true);
+    }
+
+    private void showReplaceDialog() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        if (replaceDialog == null) replaceDialog = new ReplaceDialog(frame, doc.textArea());
+        else replaceDialog.setTextArea(doc.textArea());
+        replaceDialog.setVisible(true);
+    }
+
+    private void setWordWrap(boolean on) {
+        wordWrap = on;
+        for (OpenFile f : openFiles()) if (f.document() != null) f.document().setWordWrap(on);
+        wordWrapToggle.setSelected(on);
+        lookOfToggle(wordWrapToggle);
+    }
+
+    private void setInvisibles(boolean on) {
+        invisibles = on;
+        for (OpenFile f : openFiles()) if (f.document() != null) f.document().setInvisiblesVisible(on);
+        invisiblesToggle.setSelected(on);
+        lookOfToggle(invisiblesToggle);
+    }
+
+    boolean isWordWrap() { return wordWrap; }
+    boolean isInvisiblesVisible() { return invisibles; }
+
+    // =========================================================================
+    // Printing
+    // =========================================================================
+
+    private void showPageSetup() {
+        java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
+        java.awt.print.PageFormat current = pageFormat != null ? pageFormat : job.defaultPage();
+        java.awt.print.PageFormat chosen = job.pageDialog(current);
+        if (chosen != current) pageFormat = chosen; // the dialog returns the same object when cancelled
+    }
+
+    /** The system print dialog; each page has the file name at the top and the page number at the bottom. */
+    private void printDocument() {
+        OpenFile f = selectedFile();
+        TextDocument doc = selectedDocument();
+        if (f == null || doc == null) return;
+        java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
+        job.setJobName(f.name());
+        java.awt.print.Printable printable = doc.textArea().getPrintable(
+                new java.text.MessageFormat(f.name().replace("'", "''").replace("{", "'{'")),
+                new java.text.MessageFormat("Page {0}"));
+        java.awt.print.PageFormat format = job.validatePage(pageFormat != null ? pageFormat : job.defaultPage());
+        job.setPrintable(printable, format);
+        if (!job.printDialog()) return;
+        Thread printing = new Thread(() -> {
+            try {
+                job.print();
+            } catch (java.awt.print.PrinterException ex) {
+                SwingUtilities.invokeLater(() -> prompts.error(frame, "Print Error", "Print error: " + ex.getMessage()));
+            }
+        }, "OcelotEdit-print");
+        printing.setDaemon(true);
+        printing.start();
+    }
+
+    // =========================================================================
     // Menus
     // =========================================================================
 
     private void buildMenuBar() {
         JMenuBar menuBar = new JMenuBar();
         int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int shift = InputEvent.SHIFT_DOWN_MASK;
 
         // Outside macOS the application menu has to be built by hand
         if (!IS_MAC) {
@@ -286,19 +706,68 @@ public class OcelotWindow {
         }
 
         JMenu file = new JMenu("File");
-        file.add(item("New Window", KeyStroke.getKeyStroke(KeyEvent.VK_N, mask), e -> new OcelotWindow()));
+        file.add(item("New", KeyStroke.getKeyStroke(KeyEvent.VK_N, mask), e -> newFile()));
+        file.add(item("New Window", KeyStroke.getKeyStroke(KeyEvent.VK_N, mask | shift), e -> new OcelotWindow()));
         file.add(item("Open...", KeyStroke.getKeyStroke(KeyEvent.VK_O, mask), e -> openFileDialog()));
         JMenu recent = new JMenu("Open Recent");
         recent.addMenuListener(menuListener(() -> populateRecentMenu(recent)));
         populateRecentMenu(recent);
         file.add(recent);
+        JMenu reopen = new JMenu("Reopen with Encoding");
+        for (TextEncoding enc : TextEncoding.choices()) {
+            reopen.add(item(enc.label(), null, e -> reopenWithEncoding(selectedFile(), enc)));
+        }
+        file.add(reopen);
         file.addSeparator();
         file.add(item("Close File", KeyStroke.getKeyStroke(KeyEvent.VK_W, mask), e -> closeFile(selectedFile())));
-        file.add(item("Close Window", KeyStroke.getKeyStroke(KeyEvent.VK_W, mask | InputEvent.SHIFT_DOWN_MASK), e -> closeWindow()));
+        file.add(item("Close Window", KeyStroke.getKeyStroke(KeyEvent.VK_W, mask | shift), e -> closeWindow()));
+        file.addSeparator();
+        file.add(item("Save", KeyStroke.getKeyStroke(KeyEvent.VK_S, mask), e -> saveFile(selectedFile())));
+        file.add(item("Save As...", KeyStroke.getKeyStroke(KeyEvent.VK_S, mask | shift), e -> saveFileAs(selectedFile())));
+        file.add(item("Revert to Saved", null, e -> revertFile(selectedFile())));
+        file.addSeparator();
+        file.add(item("Page Setup...", null, e -> showPageSetup()));
+        file.add(item("Print...", KeyStroke.getKeyStroke(KeyEvent.VK_P, mask), e -> printDocument()));
         menuBar.add(file);
 
+        JMenu edit = new JMenu("Edit");
+        edit.add(item("Undo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().undoLastAction();
+        }));
+        edit.add(item("Redo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask | shift), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().redoLastAction();
+        }));
+        edit.addSeparator();
+        edit.add(item("Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().cut();
+        }));
+        edit.add(item("Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().copy();
+        }));
+        edit.add(item("Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().paste();
+        }));
+        edit.addSeparator();
+        edit.add(item("Select All", KeyStroke.getKeyStroke(KeyEvent.VK_A, mask), e -> {
+            if (selectedDocument() != null) selectedDocument().textArea().selectAll();
+        }));
+        edit.addSeparator();
+        edit.add(item("Convert Tabs to Spaces", null, e -> convertTabs(true)));
+        edit.add(item("Convert Spaces to Tabs", null, e -> convertTabs(false)));
+        menuBar.add(edit);
+
+        JMenu search = new JMenu("Search");
+        search.add(item("Find...", KeyStroke.getKeyStroke(KeyEvent.VK_F, mask), e -> showFindDialog()));
+        search.add(item("Replace...", KeyStroke.getKeyStroke(KeyEvent.VK_R, mask), e -> showReplaceDialog()));
+        search.addSeparator();
+        search.add(item("Go to Line...", KeyStroke.getKeyStroke(KeyEvent.VK_L, mask), e -> promptGoToLine()));
+        menuBar.add(search);
+
         JMenu view = new JMenu("View");
-        view.add(item("Show/Hide Preview", KeyStroke.getKeyStroke(KeyEvent.VK_P, mask | InputEvent.SHIFT_DOWN_MASK),
+        view.add(item("Word Wrap", null, e -> setWordWrap(!wordWrap)));
+        view.add(item("Show Invisible Characters", null, e -> setInvisibles(!invisibles)));
+        view.addSeparator();
+        view.add(item("Show/Hide Preview", KeyStroke.getKeyStroke(KeyEvent.VK_P, mask | shift),
                 e -> setPreviewVisible(!previewVisible)));
         view.add(item("Toggle Dark Mode", null, e -> toggleDarkMode()));
         menuBar.add(view);
@@ -425,6 +894,22 @@ public class OcelotWindow {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         buttons.setOpaque(false);
 
+        wordWrapToggle = new JToggleButton(new WrapIcon());
+        wordWrapToggle.setToolTipText("Word Wrap");
+        styleToolbarButton(wordWrapToggle);
+        wordWrapToggle.addActionListener(e -> setWordWrap(wordWrapToggle.isSelected()));
+        buttons.add(wordWrapToggle);
+
+        java.net.URL hiddenUrl = getClass().getClassLoader().getResource("hidden_chars.png");
+        ImageIcon hidden = hiddenUrl == null ? null
+                : new ImageIcon(new ImageIcon(hiddenUrl).getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH));
+        invisiblesToggle = new JToggleButton(hidden);
+        if (hidden == null) invisiblesToggle.setText("\u00b6");
+        invisiblesToggle.setToolTipText("Show/Hide Invisible Characters");
+        styleToolbarButton(invisiblesToggle);
+        invisiblesToggle.addActionListener(e -> setInvisibles(invisiblesToggle.isSelected()));
+        buttons.add(invisiblesToggle);
+
         java.net.URL eyeUrl = getClass().getClassLoader().getResource("eye.png");
         ImageIcon eye = eyeUrl == null ? null
                 : new ImageIcon(new ImageIcon(eyeUrl).getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH));
@@ -434,6 +919,17 @@ public class OcelotWindow {
         styleToolbarButton(previewToggle);
         previewToggle.addActionListener(e -> setPreviewVisible(previewToggle.isSelected()));
         buttons.add(previewToggle);
+
+        JButton reload = new JButton(new ReloadIcon());
+        reload.setToolTipText("Reload from Disk");
+        reload.setUI(new javax.swing.plaf.basic.BasicButtonUI());
+        reload.setFocusPainted(false);
+        reload.setBorderPainted(false);
+        reload.setContentAreaFilled(false);
+        reload.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        reload.setPreferredSize(new Dimension(28, 28));
+        reload.addActionListener(e -> revertFile(selectedFile()));
+        buttons.add(reload);
 
         darkModeToggle = new JToggleButton();
         darkModeToggle.setToolTipText("Toggle Dark Mode");
@@ -454,23 +950,29 @@ public class OcelotWindow {
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
                 label.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-                if (value instanceof OpenFile f) label.setToolTipText(f.file().getAbsolutePath());
+                if (value instanceof OpenFile f) label.setToolTipText(f.isUntitled() ? "Not saved yet" : f.file().getAbsolutePath());
                 return label;
             }
         });
         fileList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) updateSelection();
+            if (!e.getValueIsAdjusting()) showSelected();
         });
         fileList.setComponentPopupMenu(fileListMenu());
         JScrollPane listScroll = new JScrollPane(fileList);
         listScroll.setBorder(BorderFactory.createEmptyBorder());
+
+        // --- Editor with status bar ---
+        editorHost.add(infoPanel, INFO_CARD);
+        JPanel editorColumn = new JPanel(new BorderLayout());
+        editorColumn.add(editorHost, BorderLayout.CENTER);
+        editorColumn.add(statusBar, BorderLayout.SOUTH);
 
         // --- Preview placeholder ---
         JLabel previewLabel = new JLabel("Preview");
         previewLabel.setEnabled(false);
         previewPanel.add(previewLabel);
 
-        rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editorArea, previewPanel);
+        rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editorColumn, previewPanel);
         rightSplit.setResizeWeight(1.0);
         rightSplit.setContinuousLayout(true);
         leftSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, listScroll, rightSplit);
@@ -506,16 +1008,18 @@ public class OcelotWindow {
 
     private JPopupMenu fileListMenu() {
         JPopupMenu menu = new JPopupMenu();
+        JMenuItem save = item("Save", null, e -> saveFile(selectedFile()));
         JMenuItem close = item("Close", null, e -> closeFile(selectedFile()));
         JMenuItem closeOthers = item("Close Others", null, e -> closeOthers(selectedFile()));
         JMenuItem reveal = item("Reveal in File Manager", null, e -> reveal(selectedFile()));
         JMenuItem copyPath = item("Copy Path", null, e -> {
             OpenFile f = selectedFile();
-            if (f != null) {
+            if (f != null && !f.isUntitled()) {
                 Toolkit.getDefaultToolkit().getSystemClipboard()
                         .setContents(new java.awt.datatransfer.StringSelection(f.file().getAbsolutePath()), null);
             }
         });
+        menu.add(save);
         menu.add(close);
         menu.add(closeOthers);
         menu.addSeparator();
@@ -530,11 +1034,14 @@ public class OcelotWindow {
                     int index = fileList.locationToIndex(p);
                     if (index >= 0 && fileList.getCellBounds(index, index).contains(p)) fileList.setSelectedIndex(index);
                 }
-                boolean any = selectedFile() != null;
+                OpenFile f = selectedFile();
+                boolean any = f != null;
+                boolean onDisk = any && !f.isUntitled();
+                save.setEnabled(any && f.document() != null);
                 close.setEnabled(any);
                 closeOthers.setEnabled(any && files.size() > 1);
-                reveal.setEnabled(any);
-                copyPath.setEnabled(any);
+                reveal.setEnabled(onDisk);
+                copyPath.setEnabled(onDisk);
             }
 
             @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
@@ -544,7 +1051,7 @@ public class OcelotWindow {
     }
 
     private static void reveal(OpenFile f) {
-        if (f == null) return;
+        if (f == null || f.isUntitled()) return;
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE_FILE_DIR)) {
                 Desktop.getDesktop().browseFileDirectory(f.file());
@@ -562,9 +1069,57 @@ public class OcelotWindow {
         b.setBorderPainted(false);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setPreferredSize(new Dimension(28, 28));
-        b.setContentAreaFilled(true);
-        b.setOpaque(true);
-        b.setBackground(b.isSelected() ? preferences.getButtonHighlightColorObj() : null);
+        lookOfToggle(b);
+    }
+
+    /** A selected toggle button is filled with the highlight color; an unselected one shows no background. */
+    private void lookOfToggle(JToggleButton b) {
+        boolean on = b.isSelected();
+        b.setContentAreaFilled(on);
+        b.setOpaque(on);
+        b.setBackground(on ? preferences.getButtonHighlightColorObj() : null);
+    }
+
+    /** Three lines of text with an arrow that wraps the last one. */
+    private static final class WrapIcon implements Icon {
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(c.getForeground());
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawLine(x + 3, y + 5, x + 17, y + 5);
+            g2.drawLine(x + 3, y + 10, x + 17, y + 10);
+            g2.drawLine(x + 3, y + 15, x + 17, y + 15);
+            g2.drawArc(x + 13, y + 10, 8, 10, 270, 180);
+            g2.drawLine(x + 13, y + 20, x + 15, y + 18);
+            g2.drawLine(x + 13, y + 20, x + 15, y + 22);
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 20; }
+        @Override public int getIconHeight() { return 20; }
+    }
+
+    /** A circular arrow. */
+    private static final class ReloadIcon implements Icon {
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(c.getForeground());
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cx = x + 10, cy = y + 10, r = 6;
+            g2.drawArc(cx - r, cy - r, r * 2, r * 2, 60, 270);
+            int ax = cx + (int) (r * Math.cos(Math.toRadians(60)));
+            int ay = cy - (int) (r * Math.sin(Math.toRadians(60)));
+            g2.drawLine(ax + 2, ay + 1, ax - 3, ay + 2);
+            g2.drawLine(ax + 2, ay + 1, ax, ay - 3);
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 20; }
+        @Override public int getIconHeight() { return 20; }
     }
 
     /** Sun when the theme is dark (click for light), crescent moon when it is light (click for dark). */
@@ -608,11 +1163,16 @@ public class OcelotWindow {
 
     JMenuBar menuBar() { return frame.getJMenuBar(); }
 
+    EditorStatusBar statusBar() { return statusBar; }
+
+    /** The text above the editor: the path of the selected file. */
+    String pathText() { return filePathLabel.getText(); }
+
     void setPreviewVisible(boolean visible) {
         if (visible == previewVisible) return;
         previewVisible = visible;
         previewToggle.setSelected(visible);
-        previewToggle.setBackground(visible ? preferences.getButtonHighlightColorObj() : null);
+        lookOfToggle(previewToggle);
         if (visible) {
             showPreviewPane(lastPreviewWidth > 0 ? lastPreviewWidth : preferences.getPreviewWidth());
         } else {
@@ -623,13 +1183,21 @@ public class OcelotWindow {
     }
 
     private void toggleDarkMode() {
-        boolean dark = !preferences.isDarkMode();
-        preferences.setTheme(dark ? "dark" : "light");
-        preferences.save();
-        applyPreferences();
+        Preferences p = Preferences.load();
+        p.setTheme(p.isDarkMode() ? "light" : "dark");
+        p.save();
+        preferencesChanged();
     }
 
-    /** Applies the theme and fonts to every window, since a theme change reaches all of them. */
+    /** After the settings changed on disk, every window reads them and restyles itself. */
+    private static void preferencesChanged() {
+        for (OcelotWindow w : new ArrayList<>(openInstances)) {
+            w.preferences = Preferences.load();
+        }
+        for (OcelotWindow w : new ArrayList<>(openInstances)) w.applyPreferences();
+    }
+
+    /** Applies the theme, fonts and tab settings to this window and all its documents. */
     void applyPreferences() {
         boolean dark = preferences.isDarkMode();
         boolean isDarkNow = UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatDarkLaf;
@@ -639,9 +1207,18 @@ public class OcelotWindow {
             for (OcelotWindow w : openInstances) SwingUtilities.updateComponentTreeUI(w.frame);
             SwingUtilities.updateComponentTreeUI(frame);
         }
+        Theme theme = dark ? Theme.DARK : Theme.LIGHT;
+        for (OpenFile f : openFiles()) {
+            if (f.document() != null) {
+                f.document().applyPreferences(preferences, dark);
+                f.document().setWordWrap(wordWrap);
+                f.document().setInvisiblesVisible(invisibles);
+            }
+        }
+        statusBar.applyTheme(theme.panelBackground, theme.panelForeground, theme.borderColor);
         darkModeToggle.setSelected(dark);
         darkModeToggle.repaint();
-        previewToggle.setBackground(previewVisible ? preferences.getButtonHighlightColorObj() : null);
+        for (JToggleButton b : new JToggleButton[]{wordWrapToggle, invisiblesToggle, previewToggle}) lookOfToggle(b);
     }
 
     // =========================================================================
@@ -656,9 +1233,10 @@ public class OcelotWindow {
         PreferencesDialog dialog = new PreferencesDialog(frame, preferences);
         dialog.setVisible(true);
         if (dialog.isConfirmed()) {
-            dialog.applyTo(preferences);
-            preferences.save();
-            applyPreferences();
+            Preferences p = Preferences.load();
+            dialog.applyTo(p);
+            p.save();
+            preferencesChanged();
         }
     }
 
@@ -686,8 +1264,7 @@ public class OcelotWindow {
                 } else if (UpdateCheck.isNewer(UpdateCheck.stripV(tag), AppVersion.get())) {
                     SwingUtilities.invokeLater(() -> browse("https://github.com/richlesh/OcelotEdit/releases"));
                 } else {
-                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame,
-                            "You have the latest release.", "Check for Updates", JOptionPane.INFORMATION_MESSAGE));
+                    SwingUtilities.invokeLater(() -> prompts.info(frame, "Check for Updates", "You have the latest release."));
                 }
             } catch (Exception ex) {
                 showUpdateError();
@@ -698,7 +1275,7 @@ public class OcelotWindow {
     }
 
     private void showUpdateError() {
-        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(frame,
-                "Unable to check for updates. Please try again later.", "Check for Updates", JOptionPane.WARNING_MESSAGE));
+        SwingUtilities.invokeLater(() -> prompts.error(frame, "Check for Updates",
+                "Unable to check for updates. Please try again later."));
     }
 }
