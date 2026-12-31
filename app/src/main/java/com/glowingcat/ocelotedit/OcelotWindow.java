@@ -1765,6 +1765,7 @@ public class OcelotWindow {
         }
         PreviewPanel.Source source = previewSource(f);
         if (source == null) return;
+        com.glowingcat.ocelotedit.preview.ExternalImageDecoder.setConfiguredTool(preferences.getImageConverterPath());
         previewPanel.show(new PreviewPanel.Key(f, previewVersion(f)), f.kind(), f.name(), source, preferences.getGhostscriptPath());
     }
 

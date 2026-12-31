@@ -42,6 +42,9 @@ public class Preferences {
     /** Where Ghostscript is, for previewing PostScript and EPS. Blank means look for it. */
     private String ghostscriptPath = "";
 
+    /** Where the program that converts HEIC, AVIF and JPEG 2000 for the preview is. Blank means look for one. */
+    private String imageConverterPath = "";
+
     // --- Plugins ---
 
     /** Where Get Plugins looks for plugins when no other address is set: the newest release on GitHub. */
@@ -114,6 +117,8 @@ public class Preferences {
     public void setPluginsRepoUrl(String url) { this.pluginsRepoUrl = url == null || url.isBlank() ? DEFAULT_PLUGINS_REPO_URL : url.trim(); }
     public String getGhostscriptPath() { return ghostscriptPath == null ? "" : ghostscriptPath; }
     public void setGhostscriptPath(String path) { this.ghostscriptPath = path == null ? "" : path.trim(); }
+    public String getImageConverterPath() { return imageConverterPath == null ? "" : imageConverterPath; }
+    public void setImageConverterPath(String path) { this.imageConverterPath = path == null ? "" : path.trim(); }
     public boolean isHexUppercase() { return hexUppercase; }
     public void setHexUppercase(boolean upper) { this.hexUppercase = upper; }
 

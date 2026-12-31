@@ -22,6 +22,7 @@ public class PreferencesDialog extends JDialog {
     private final JCheckBox lspOrganizeBox;
     private final JButton lspManageButton;
     private final JTextField ghostscriptField;
+    private final JTextField imageConverterField;
     private final JTextField pluginsRepoField;
     private final JSpinner pluginTimeoutSpinner;
     private final Color[] highlightColor;
@@ -42,6 +43,8 @@ public class PreferencesDialog extends JDialog {
         hexUpperBox = new JCheckBox("Show hex digits in capitals", prefs.isHexUppercase());
         ghostscriptField = new JTextField(prefs.getGhostscriptPath(), 22);
         ghostscriptField.setToolTipText("Leave blank to look for Ghostscript in the usual places");
+        imageConverterField = new JTextField(prefs.getImageConverterPath(), 22);
+        imageConverterField.setToolTipText("Converts HEIC, AVIF and JPEG 2000 for the preview (sips, magick, heif-convert or opj_decompress). Leave blank to look in the usual places");
         pluginsRepoField = new JTextField(prefs.getPluginsRepoUrl(), 30);
         pluginsRepoField.setToolTipText("Get Plugins starts here. Leave it as it is to get the plugins of the newest OcelotEdit release.");
         pluginTimeoutSpinner = new JSpinner(new SpinnerNumberModel(prefs.getPluginTimeoutSeconds(),
@@ -106,6 +109,7 @@ public class PreferencesDialog extends JDialog {
         c.gridwidth = 1;
         row = header(panel, c, row, "Preview");
         row = field(panel, c, row, "Ghostscript:", ghostscriptField);
+        row = field(panel, c, row, "Image converter:", imageConverterField);
 
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(10, 6, 10, 6);
@@ -191,6 +195,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
         prefs.setHexUppercase(hexUpperBox.isSelected());
         prefs.setGhostscriptPath(ghostscriptField.getText());
+        prefs.setImageConverterPath(imageConverterField.getText());
         prefs.setPluginsRepoUrl(pluginsRepoField.getText());
         try {
             pluginTimeoutSpinner.commitEdit(); // a number typed but not yet confirmed with Return
