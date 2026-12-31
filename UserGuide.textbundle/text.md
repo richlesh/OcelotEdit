@@ -26,6 +26,7 @@ OcelotEdit is a file viewer and editor for developers, for macOS, Windows, and L
 - [The Byte Inspector](#the-byte-inspector)
 - [Preview](#preview)
 - [Plugins](#plugins)
+- [Language Servers](#language-servers)
 - [Saving and Reloading](#saving-and-reloading)
 - [Settings](#settings)
 - [Menus](#menus)
@@ -319,6 +320,30 @@ A plugin could still use a lot of memory. If OcelotEdit seems stuck, press **Can
 
 ---
 
+## Language Servers
+
+A language server is a separate program that understands one language. When one is installed for the language of a text document, OcelotEdit starts it and adds:
+
+- **Diagnostics:** errors and warnings are underlined; hover over one to read it. The status bar shows the server and the counts.
+- **Hover:** rest the mouse on a name to see its type or documentation.
+- **Completion:** after `.` or another trigger character, or with `Ctrl+Space`. Up and Down choose, Return or Tab inserts, Escape closes.
+- **Language Server menu:** Complete (`Ctrl+Space`), Show Signature (`Ctrl+Shift+Space`, also shown after `(`), Go to Definition (`F12`), Find References (`Shift+F12`), Rename Symbol (`F2`), Code Actions (`Alt+Enter`), Format Document (`Alt+Shift+F`; formats the selection when there is one), Organize Imports (`Alt+Shift+O`), and Language Servers....
+
+The server is chosen from the syntax shown in the status bar, so a script without an extension but with a `#!/usr/bin/env python3` line gets the Python server, and choosing Plain Text turns the server off for that document. Untitled documents and the hex editor have no server.
+
+**Language Servers...** (in the Language Server menu, or the **Manage Language Servers...** button in Settings) lists the servers OcelotEdit knows: HTML, CSS/SCSS/Less, JSON, JavaScript/TypeScript, Python (pyright or python-lsp-server), Rust (rust-analyzer), C/C++/Objective-C (clangd), Go (gopls), Lua, Java (Eclipse JDT LS), shell, YAML and Swift (sourcekit-lsp from Xcode). For each one you can:
+
+- **Install** or **Update** it. npm servers need Node.js, pip servers need Python 3, gopls needs Go; the others are downloaded from their GitHub releases. The output is shown at the bottom of the dialog.
+- **Remove** an installed copy.
+- Turn it on or off with the **Enabled** box.
+- **Edit...** its arguments, environment variables, or a command to run instead (for a server you installed yourself).
+
+Servers are installed in `~/.config/glowingcat/lsp_servers` on macOS and Linux and `%APPDATA%\glowingcat\lsp_servers` on Windows, one folder each, and are shared with the other Glowing Cat apps. A `catalog.json` file there can add servers.
+
+In **Settings**, **Use language servers** turns the feature off, and **Format on save** and **Organize imports on save** run those commands each time you save (OcelotEdit waits up to 3 seconds for the server).
+
+---
+
 ## Saving and Reloading
 
 - **File > Save** (`Cmd/Ctrl+S`) and **Save As...** write the file. A new document asks for a name first.
@@ -342,6 +367,8 @@ Open **Settings...** (on macOS, the **OcelotEdit** menu; on Windows and Linux, t
 | Ghostscript | Where Ghostscript is. Leave blank to look in the usual places |
 | Plugins repo URL | Where **Get Plugins** looks for plugins. The default is `https://github.com/richlesh/OcelotEdit/releases/latest`. Leave it as it is unless you publish your own plugins. See [Getting Plugins](#getting-plugins). |
 | Time limit (seconds) | How long a plugin command may run before it is stopped, from 1 to 3600. The default is 10. Raise it if a command on a very large document is stopped before it finishes. |
+| Use language servers | Start language servers for text documents. On by default. See [Language Servers](#language-servers). |
+| Format on save, Organize imports on save | Run these language-server commands before each save. Off by default. |
 | Theme | Light or dark |
 | Button highlight | The color of toggled toolbar buttons |
 
@@ -358,6 +385,7 @@ On macOS the first menu is **OcelotEdit** (About, Settings, Quit). On Windows an
 | **Search** | Find, Replace, Go to Line, Go to Offset |
 | **Plugins** | Manage Plugins, then the commands of each installed plugin |
 | **View** | Show as Hex, Show as Text, Byte Inspector, Word Wrap, Show Invisible Characters, Show/Hide Preview, Toggle Dark Mode |
+| **Language Server** | Complete, Show Signature, Go to Definition, Find References, Rename Symbol, Code Actions, Format Document, Organize Imports, Language Servers |
 | **Window** | Minimize, Zoom, Previous and Next window, and a list of the windows |
 | **Help** | Online Documentation, Contact Support, Submit a Bug Report, Submit Feature Request, Purchase License Key, License Key, Check for Updates |
 
