@@ -48,6 +48,11 @@ public final class PluginManifest {
         this.menu = menu;
     }
 
+    /** True if the text can be a plugin id. */
+    static boolean isValidId(String id) {
+        return id != null && ID.matcher(id).matches();
+    }
+
     public String id() { return id; }
     public String name() { return name; }
     public String version() { return version; }

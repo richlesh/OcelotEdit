@@ -12,13 +12,31 @@ Three plugins that show how plugins are written. Each is a folder with a `plugin
 
 Copy its folder into the plugins folder (`~/.config/glowingcat/ocelotedit/plugins`; on Windows `.config\glowingcat\ocelotedit\plugins` in your user folder). The Plugins menu shows it the next time it opens.
 
-Or build a ZIP and install it with **Plugins > Manage Plugins... > Install...**:
+Or install it from the app: **Plugins > Manage Plugins... > Get Plugins...** lists the plugins published with the newest release.
+
+To build the ZIP files and the list yourself:
 
 ```sh
-./package.sh              # a ZIP for every plugin, in ./dist
-./package.sh sort-lines   # one plugin
+./package.sh                  # a ZIP for every plugin, and plugins-index.json, in ./dist
+./package.sh sort-lines       # one plugin
+./package.sh --out /some/dir  # somewhere else
 ```
+
+`package.sh` runs `build.py` (Python 3). Each ZIP is named after the plugin's `id`, and `plugins-index.json` lists each plugin's id, name, version, author and description, and the size and SHA-256 of its ZIP. The release workflow runs the same script and attaches the files to the release. Get Plugins reads them from the newest release.
 
 ## Write one
 
 Start from the closest example, change `id` in `plugin.json` (it must be unique), and edit the script. The tests in `app/src/test/java/com/glowingcat/ocelotedit/plugins/ExamplePluginsTest.java` run these three plugins and are a model for testing your own.
+
+## Try the files before publishing
+
+Build them, serve the folder on your own computer, and put its address in **Settings > Plugins repo URL** (only https, or `127.0.0.1` and `localhost` over http, are accepted):
+
+```sh
+./package.sh
+cd dist && python3 -m http.server 8000
+```
+
+Set the **Plugins repo URL** to `http://127.0.0.1:8000/`, then open **Plugins > Manage Plugins... > Get Plugins...**. Set it back to `https://github.com/richlesh/OcelotEdit/releases/latest` (or clear the field) when you are done.
+
+The address is followed like GitHub's: a redirect to `.../releases/tag/<tag>` becomes `.../releases/download/<tag>/`, and any other address is used as the folder. In the folder a `plugins/` folder is tried first and then the folder itself.

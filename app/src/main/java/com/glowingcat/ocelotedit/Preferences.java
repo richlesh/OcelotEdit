@@ -42,6 +42,14 @@ public class Preferences {
     /** Where Ghostscript is, for previewing PostScript and EPS. Blank means look for it. */
     private String ghostscriptPath = "";
 
+    // --- Plugins ---
+
+    /** Where Get Plugins looks for plugins when no other address is set: the newest release on GitHub. */
+    public static final String DEFAULT_PLUGINS_REPO_URL = com.glowingcat.ocelotedit.plugins.PluginCatalog.DEFAULT_REPO_URL;
+
+    /** The address Plugins > Manage Plugins > Get Plugins starts from. It may redirect, as GitHub's "latest" address does. */
+    private String pluginsRepoUrl = DEFAULT_PLUGINS_REPO_URL;
+
     // --- Appearance ---
 
     /** UI theme: "light" or "dark". */
@@ -75,6 +83,8 @@ public class Preferences {
     public int getTabSize() { return tabSize; }
     public void setTabSize(int tabSize) { this.tabSize = Math.max(1, Math.min(8, tabSize)); }
 
+    public String getPluginsRepoUrl() { return pluginsRepoUrl == null || pluginsRepoUrl.isBlank() ? DEFAULT_PLUGINS_REPO_URL : pluginsRepoUrl; }
+    public void setPluginsRepoUrl(String url) { this.pluginsRepoUrl = url == null || url.isBlank() ? DEFAULT_PLUGINS_REPO_URL : url.trim(); }
     public String getGhostscriptPath() { return ghostscriptPath == null ? "" : ghostscriptPath; }
     public void setGhostscriptPath(String path) { this.ghostscriptPath = path == null ? "" : path.trim(); }
     public boolean isHexUppercase() { return hexUppercase; }

@@ -50,7 +50,7 @@ public class PluginWindowTest extends WindowTestBase {
         Map<String, String> files = new java.util.LinkedHashMap<>();
         try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(dir.toPath())) {
             for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) walk::iterator) {
-                if (java.nio.file.Files.isRegularFile(p)) files.put(dir.toPath().relativize(p).toString().replace('\\', '/'), java.nio.file.Files.readString(p));
+                if (java.nio.file.Files.isRegularFile(p) && !p.getFileName().toString().startsWith(".")) files.put(dir.toPath().relativize(p).toString().replace('\\', '/'), java.nio.file.Files.readString(p));
             }
         }
         return files;

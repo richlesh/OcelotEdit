@@ -241,12 +241,30 @@ The **Plugins** menu sits between **Search** and **View**. **Manage Plugins...**
 
 | Button | What it does |
 |--------|--------------|
+| **Get Plugins...** | Opens a list of the plugins that can be downloaded (see [Getting Plugins](#getting-plugins)). |
 | **Install...** | Choose a plugin **ZIP file**. OcelotEdit checks it and copies it into the plugins folder. If a plugin with the same id is installed, it asks whether to replace it. |
 | **Uninstall** | Deletes the selected plugin's ZIP file, after asking. It is dimmed for a plugin that is a **folder** (see below). |
 | **Reveal in File Manager** | Shows the selected plugin in Finder, File Explorer, or your Linux file manager. |
 | **Open Plugins Folder** | Opens the plugins folder. |
 
 A plugin that cannot be loaded stays in the list, in gray, and its details say why (for example, a mistake in its `plugin.json`).
+
+### Getting Plugins
+
+**Manage Plugins > Get Plugins...** shows the plugins that have been published for OcelotEdit. It reads the list from GitHub when it opens, so you need an internet connection. For each plugin it shows the name, version, author, and a description, and says whether you already have it:
+
+| Status | Meaning |
+|--------|---------|
+| (blank) | Not installed |
+| **Installed** | You have this version |
+| **Update from 1.0.0** | You have an older version. Installing replaces it with the newer one. |
+| **Installed (2.0.0)** | You have a version newer than the one in the list. It is left alone. |
+
+Select one or more plugins (hold `Cmd` or `Ctrl`, or `Shift`, to select several) and press **Install Selected**. OcelotEdit downloads each plugin and checks it before installing: the size and checksum must match the list, and the ZIP must be the plugin that the list says it is. If one plugin fails, the others are still installed, and the message says which one failed and why. **Refresh** reads the list again.
+
+Where the plugins come from is set by the **Plugins repo URL** in [Settings](#settings). The default is `https://github.com/richlesh/OcelotEdit/releases/latest`, the address of the newest release of OcelotEdit on GitHub. When you press **Get Plugins...**, OcelotEdit asks that address where it leads. GitHub answers by redirecting to the page of the newest release (`.../releases/tag/1.1.0`), and OcelotEdit takes the files of that release (`.../releases/download/1.1.0/`). It looks in a `plugins` folder there first and then in the folder itself; on GitHub the files are side by side, so the second is the one found. An address that does not redirect is used as the folder directly. The address is read from the settings each time you press the button, so a change in Settings applies at once. It must start with `https://`.
+
+The window says "Cannot find the list of plugins online yet" if the release has no plugin list. Nothing is downloaded unless you press **Install Selected**.
 
 ### Where Plugins Live
 
@@ -259,7 +277,7 @@ The Plugins menu reads the folder each time it opens, so a plugin you add or cha
 
 ### Example Plugins
 
-The `plugins` folder of the [OcelotEdit repository](https://github.com/richlesh/OcelotEdit/tree/main/plugins) has three plugins. To use one, copy its folder into your plugins folder, or build ZIP files with `plugins/package.sh` and install them.
+The easiest way to get them is **Manage Plugins > Get Plugins...**. They are also in the `plugins` folder of the [OcelotEdit repository](https://github.com/richlesh/OcelotEdit/tree/main/plugins). To use one from there, copy its folder into your plugins folder, or build ZIP files with `plugins/build.py` and install them.
 
 | Plugin | Commands |
 |--------|----------|
@@ -296,6 +314,7 @@ Open **Settings...** (on macOS, the **OcelotEdit** menu; on Windows and Linux, t
 | Highlight color | The highlight color of the editor |
 | Show hex digits in capitals | `DE AD` or `de ad` in the hex editor |
 | Ghostscript | Where Ghostscript is. Leave blank to look in the usual places |
+| Plugins repo URL | Where **Get Plugins** looks for plugins. The default is `https://github.com/richlesh/OcelotEdit/releases/latest`. Leave it as it is unless you publish your own plugins. See [Getting Plugins](#getting-plugins). |
 | Theme | Light or dark |
 | Button highlight | The color of toggled toolbar buttons |
 
@@ -341,7 +360,7 @@ Deleting the settings file resets all settings, including the saved license. It 
 
 Intel Macs can run the ARM64 build under Rosetta 2. OcelotEdit includes its own Java runtime, so Java does not need to be installed.
 
-The only network access is **Help > Check for Updates...**, which asks GitHub for the latest version.
+OcelotEdit uses the network only when you ask: **Help > Check for Updates...** asks GitHub for the latest version, and **Manage Plugins > Get Plugins...** reads the list of plugins from GitHub and downloads the ones you choose.
 
 ---
 
@@ -357,6 +376,9 @@ The only network access is **Help > Check for Updates...**, which asks GitHub fo
 | Accented letters look wrong | Use **File > Reopen with Encoding** and try another encoding, or choose the encoding of the text column in the hex editor. |
 | **Show as Text** asks about changing bytes | The file contains bytes that are not valid in the detected encoding, or its line endings are mixed. Saving from the text editor would change them. Stay in the hex editor to keep them exactly. |
 | **Format JSON or XML** says it is not available | The file has comments, a DOCTYPE, or text beside elements. Formatting would change its meaning. Use **Check** instead. |
+| **Get Plugins** says it cannot find the list online yet | The newest release has no plugin list yet, or the **Plugins repo URL** in Settings points somewhere else. Check the address and your internet connection, and press **Refresh**. You can still install a plugin from a ZIP file with **Install...**. |
+| **Get Plugins** says the Plugins repo address must start with `https://` | The address in **Settings** is not an https address. Put back the default, `https://github.com/richlesh/OcelotEdit/releases/latest`, or use the address of your own releases. |
+| **Get Plugins** says a plugin "does not match the list" | The download was damaged or changed on the way. Nothing was installed. Press **Install Selected** again. |
 | **Check JSON or XML** and **Format JSON or XML** are dimmed | The syntax of the document is not JSON or XML. Choose it from the status bar. |
 | Another program changed the file | OcelotEdit asks whether to reload it when you return to the window. |
 | A file will not open | OcelotEdit says why: it is a folder, or you may not read it. |
@@ -594,6 +616,24 @@ Memory is not limited, so a script that builds a huge string can make OcelotEdit
 2. **Manage Plugins** shows a plugin that failed to load, with the reason. The usual causes are a mistake in `plugin.json` (the message names the key), a script or dialog file that is missing, and an id that another plugin already has.
 3. Try the command on an empty document, with a selection and without one, and with text that has accents, emoji, and a trailing line break. Use **Undo** to check that one step restores the text.
 4. Make the ZIP and install it with **Manage Plugins > Install...** when it works. Remove the development folder from the plugins folder: a folder and a ZIP with the same id cannot both be installed.
+
+### Publishing a Plugin
+
+The plugins listed by **Get Plugins...** are the plugin folders in the `plugins` folder of the OcelotEdit repository. When a release of OcelotEdit is built, the release workflow runs `plugins/build.py`, which:
+
+- makes a ZIP file for each plugin folder, named after the plugin's `id` (`com.glowingcat.sort-lines.zip`), and
+- writes `plugins-index.json`, the list that Get Plugins reads, with each plugin's `id`, `name`, `version`, `author` and `description` from its `plugin.json`, and the `size` and SHA-256 `sha256` of its ZIP.
+
+and attaches all of them to the release. GitHub releases have no folders, so the files sit side by side with the installers. The application reads them from the newest release, or from wherever the **Plugins repo URL** setting points. To publish plugins of your own, make releases that have a `plugins-index.json` and the ZIP files it lists, and put the address of your `.../releases/latest` in that setting.
+
+To see what would be published, run it yourself:
+
+```
+python3 plugins/build.py            # writes plugins/dist
+python3 plugins/build.py --out /tmp/out sort-lines
+```
+
+Change a plugin's `version` in its `plugin.json` when you change the plugin: that is how Get Plugins knows to offer an update.
 
 ### Tips
 

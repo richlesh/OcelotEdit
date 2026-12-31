@@ -19,18 +19,23 @@ final class ManagePluginsDialog extends JDialog {
 
     private final PluginRegistry registry;
     private final Runnable onChange;
+    private final java.util.function.Supplier<String> repoUrl;
     private final DefaultListModel<PluginRegistry.Plugin> model = new DefaultListModel<>();
     private final JList<PluginRegistry.Plugin> list = new JList<>(model);
     private final JTextArea details = new JTextArea();
+    private final JButton getPlugins = new JButton("Get Plugins...");
     private final JButton install = new JButton("Install...");
+    private GetPluginsDialog getDialog;
     private final JButton uninstall = new JButton("Uninstall");
     private final JButton reveal = new JButton("Reveal in File Manager");
     private final JButton openFolder = new JButton("Open Plugins Folder");
 
-    ManagePluginsDialog(JFrame owner, PluginRegistry registry, Runnable onChange) {
+    /** @param repoUrl gives the plugins repo address from the settings, each time Get Plugins is pressed */
+    ManagePluginsDialog(JFrame owner, PluginRegistry registry, Runnable onChange, java.util.function.Supplier<String> repoUrl) {
         super(owner, "Manage Plugins", false);
         this.registry = registry;
         this.onChange = onChange;
+        this.repoUrl = repoUrl;
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer(new DefaultListCellRenderer() {
@@ -66,6 +71,7 @@ final class ManagePluginsDialog extends JDialog {
         split.setResizeWeight(0.4);
         split.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
 
+        getPlugins.addActionListener(e -> openGetPlugins());
         install.addActionListener(e -> {
             File zip = OcelotWindow.prompts.choosePluginZip(this);
             if (zip != null) install(zip);
@@ -85,6 +91,7 @@ final class ManagePluginsDialog extends JDialog {
         close.addActionListener(e -> dispose());
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        left.add(getPlugins);
         left.add(install);
         left.add(uninstall);
         left.add(reveal);
@@ -145,6 +152,24 @@ final class ManagePluginsDialog extends JDialog {
         details.setText(sb.toString());
         details.setCaretPosition(0);
     }
+
+    /** Opens the window that lists the plugins that can be downloaded. */
+    void openGetPlugins() {
+        // The address is read from the settings each time, so a change in Settings takes effect at once
+        if (getDialog != null && getDialog.isDisplayable()) getDialog.dispose();
+        com.glowingcat.ocelotedit.plugins.PluginCatalog catalog;
+        try {
+            catalog = com.glowingcat.ocelotedit.plugins.PluginCatalog.forRepo(repoUrl.get(), "OcelotEdit/" + AppVersion.get());
+        } catch (IllegalArgumentException e) {
+            OcelotWindow.prompts.error(this, "Get Plugins", e.getMessage() + "\n\nChange the Plugins repo URL in Settings.");
+            return;
+        }
+        getDialog = new GetPluginsDialog(this, registry, catalog, this::reload);
+        getDialog.setVisible(true);
+        getDialog.toFront();
+    }
+
+    GetPluginsDialog getPluginsDialog() { return getDialog; }
 
     /** Installs a plugin ZIP and selects it. Problems are shown to the user. */
     void install(File zip) {

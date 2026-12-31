@@ -1087,7 +1087,7 @@ public class OcelotWindow {
 
     void showManagePlugins() {
         if (pluginsDialog == null || !pluginsDialog.isDisplayable()) {
-            pluginsDialog = new ManagePluginsDialog(frame, pluginRegistry, () -> { });
+            pluginsDialog = new ManagePluginsDialog(frame, pluginRegistry, () -> { }, () -> preferences.getPluginsRepoUrl());
         } else {
             pluginsDialog.reload();
         }

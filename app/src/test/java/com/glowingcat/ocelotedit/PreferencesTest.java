@@ -143,4 +143,24 @@ public class PreferencesTest {
         assertFalse(LicenseDialog.isLicensed(p));
         assertEquals(16, LicenseDialog.expectedLicenseKey("x@y.z").length());
     }
+
+    @Test
+    public void thePluginsRepoUrlDefaultsToTheNewestRelease() {
+        assertEquals("https://github.com/richlesh/OcelotEdit/releases/latest", new Preferences().getPluginsRepoUrl());
+        Preferences p = new Preferences();
+        p.setPluginsRepoUrl("  https://example.com/my/plugins/  ");
+        assertEquals("https://example.com/my/plugins/", p.getPluginsRepoUrl());
+        p.setPluginsRepoUrl("   ");
+        assertEquals("a blank address means the default", Preferences.DEFAULT_PLUGINS_REPO_URL, p.getPluginsRepoUrl());
+        p.setPluginsRepoUrl(null);
+        assertEquals(Preferences.DEFAULT_PLUGINS_REPO_URL, p.getPluginsRepoUrl());
+    }
+
+    @Test
+    public void thePluginsRepoUrlIsSavedAndLoaded() {
+        Preferences p = Preferences.load();
+        p.setPluginsRepoUrl("https://example.com/releases/latest");
+        p.save();
+        assertEquals("https://example.com/releases/latest", Preferences.load().getPluginsRepoUrl());
+    }
 }

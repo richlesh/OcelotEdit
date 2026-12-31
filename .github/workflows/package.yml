@@ -431,3 +431,29 @@ jobs:
             *.exe
             *.deb
             *.rpm
+
+  # The example plugins and the list that Plugins > Manage Plugins > Get Plugins reads. GitHub releases
+  # have no folders, so each plugin ZIP is named after the plugin's id and the list is plugins-index.json.
+  # The app starts from the Plugins repo URL in its settings (by default .../releases/latest), follows the
+  # redirect to this release and reads plugins-index.json and the ZIP files from it.
+  plugins:
+    name: Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the plugin ZIPs and the list
+        run: |
+          python3 plugins/build.py
+          ls -l plugins/dist
+          cat plugins/dist/plugins-index.json
+
+      - name: Attach to release
+        if: inputs.version != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.version }}
+          name: OcelotEdit ${{ inputs.version }}
+          files: |
+            plugins/dist/*.zip
+            plugins/dist/plugins-index.json

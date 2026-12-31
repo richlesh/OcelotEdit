@@ -18,6 +18,7 @@ public class PreferencesDialog extends JDialog {
     private final JSpinner tabSizeSpinner;
     private final JCheckBox hexUpperBox;
     private final JTextField ghostscriptField;
+    private final JTextField pluginsRepoField;
     private final Color[] highlightColor;
     private final Color[] buttonHighlightColor;
     private boolean confirmed = false;
@@ -36,6 +37,8 @@ public class PreferencesDialog extends JDialog {
         hexUpperBox = new JCheckBox("Show hex digits in capitals", prefs.isHexUppercase());
         ghostscriptField = new JTextField(prefs.getGhostscriptPath(), 22);
         ghostscriptField.setToolTipText("Leave blank to look for Ghostscript in the usual places");
+        pluginsRepoField = new JTextField(prefs.getPluginsRepoUrl(), 30);
+        pluginsRepoField.setToolTipText("Get Plugins starts here. Leave it as it is to get the plugins of the newest OcelotEdit release.");
         highlightColor = new Color[]{prefs.getHighlightColorObj()};
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
@@ -90,6 +93,14 @@ public class PreferencesDialog extends JDialog {
         c.gridwidth = 1;
         row = header(panel, c, row, "Preview");
         row = field(panel, c, row, "Ghostscript:", ghostscriptField);
+
+        c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(10, 6, 10, 6);
+        panel.add(new JSeparator(), c);
+        c.insets = new Insets(4, 6, 4, 6);
+        c.gridwidth = 1;
+        row = header(panel, c, row, "Plugins");
+        row = field(panel, c, row, "Plugins repo URL:", pluginsRepoField);
 
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(10, 6, 10, 6);
@@ -153,6 +164,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
         prefs.setHexUppercase(hexUpperBox.isSelected());
         prefs.setGhostscriptPath(ghostscriptField.getText());
+        prefs.setPluginsRepoUrl(pluginsRepoField.getText());
         prefs.setHighlightColor(highlightColor[0]);
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
     }
