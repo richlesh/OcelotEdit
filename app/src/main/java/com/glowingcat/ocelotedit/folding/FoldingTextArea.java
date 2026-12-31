@@ -55,6 +55,7 @@ public class FoldingTextArea extends RSyntaxTextArea {
     /** Puts the triangle icons in the gutter of the scroll pane that shows this editor. */
     public static void useTriangles(RTextScrollPane pane) {
         pane.getGutter().setFoldIcons(new TriangleFoldIcon(true), new TriangleFoldIcon(false));
+        pane.getGutter().setExpandedFoldRenderStrategy(org.fife.ui.rtextarea.ExpandedFoldRenderStrategy.ALWAYS);
     }
 
     // ---------------------------------------------------------------- commands

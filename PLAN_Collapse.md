@@ -28,16 +28,16 @@ Add collapse/expand (code folding) in the editor for hierarchical data files lik
 - Shortcuts: Collapse = Cmd/Ctrl+Alt+[ , Expand = Cmd/Ctrl+Alt+] , Collapse All = Cmd/Ctrl+Shift+- , Expand All = Cmd/Ctrl+Shift+= (checked: none in use).
 
 ## Tasks
-- [ ] PLAN committed first
-- [ ] FoldRange, FoldFinder, BraceFoldFinder + tests
-- [ ] TagFoldFinder + tests
-- [ ] IndentFoldFinder, MarkdownFoldFinder + tests
-- [ ] FoldFinders registry (syntax -> finder) + adapter to RSTA Folds
-- [ ] FoldingTextArea (marker, reveal, commands) + triangle icons, hook in TextDocument
-- [ ] FoldMenu + hook in OcelotWindow
-- [ ] Headless Swing tests (fold, collapse levels, reveal on goto/find, state survives edit)
-- [ ] README + UserGuide
-- [ ] Full `mvn test`, copy PLAN back, remove worktree
+- [x] PLAN committed first
+- [x] FoldRange, FoldFinder, BraceFoldFinder + tests
+- [x] TagFoldFinder + tests
+- [x] IndentFoldFinder, MarkdownFoldFinder + tests
+- [x] FoldFinders registry (syntax -> finder) + adapter to RSTA Folds
+- [x] FoldingTextArea (marker, reveal, commands) + triangle icons, hook in TextDocument
+- [x] FoldMenu + hook in OcelotWindow
+- [x] Headless Swing tests (fold, collapse levels, reveal on goto/find, state survives edit)
+- [x] README + UserGuide
+- [x] Full `mvn test`, copy PLAN back, remove worktree
 
 ## Verification
 Unit tests for each finder (nesting, strings/comments, void tags, script/style, indentation, headings). Swing tests that create a `TextDocument`, drive folding and assert hidden lines. Full `mvn -q test`. GUI look (marker, triangles) is not screenshot-verified unless noted below.
@@ -52,3 +52,7 @@ Unit tests for each finder (nesting, strings/comments, void tags, script/style, 
 - Worktree: `$KIROCREW_SCRATCH/oe-collapse` (/Users/rich/.kiro/crew/scratch/8c91e018/oe-collapse), branch `Feature_Collapse` off `main` (53cffa3).
 - Build/test: `mvn -q -DskipTests package` / `mvn test` from the worktree root (headless tests skip when no display).
 - Main checkout only gets this PLAN file (untracked).
+
+## Outcome
+- Done and tested: finders (unit tests), RSTA adapter, marker, triangles (always shown), Fold menu, reveal on goto/find/caret, per-file state, docs. Full `mvn test`: 573 tests pass.
+- Not done / limits: HTML `<script>` bodies are not brace-folded; two blocks starting on one line (`[{`) fold only the outer; Python triple-quoted/YAML block scalars treated as code; no Windows/Linux check; shortcuts not tried by hand; license salt file `License.java` (gitignored) copied into the worktree only to build.
