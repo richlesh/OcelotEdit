@@ -1,0 +1,14 @@
+{
+  "title": "Insert File Contents",
+  "fields": [
+    {
+      "id": "file",
+      "label": "File",
+      "type": "path",
+      "choose": "file",
+      "read": "text",
+      "required": true,
+      "help": "A text file (UTF-8) of up to 1 MB. Its contents go in at the caret."
+    }
+  ]
+}

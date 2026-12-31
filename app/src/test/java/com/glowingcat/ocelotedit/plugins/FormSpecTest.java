@@ -80,6 +80,57 @@ public class FormSpecTest {
     }
 
     @Test
+    public void aPathFieldChoosesAFileOrFolderAndSaysWhatToReadOfIt() throws Exception {
+        FormSpec s = FormSpec.parse("{\"fields\":[{\"id\":\"a\",\"type\":\"path\"},"
+                + "{\"id\":\"b\",\"type\":\"path\",\"choose\":\"Folder\",\"read\":\"LISTING\",\"required\":true},"
+                + "{\"id\":\"c\",\"type\":\"path\",\"choose\":\"any\",\"read\":\"text\"}]}");
+        assertEquals(FormSpec.Type.PATH, s.fields().get(0).type());
+        assertEquals("file", s.fields().get(0).choose());
+        assertEquals("none", s.fields().get(0).read());
+        assertEquals("folder", s.fields().get(1).choose());
+        assertEquals("listing", s.fields().get(1).read());
+        assertTrue(s.fields().get(1).required());
+        assertEquals("any", s.fields().get(2).choose());
+        assertEquals("text", s.fields().get(2).read());
+    }
+
+    @Test
+    public void aPathFieldWithAWrongChoiceIsRefused() {
+        assertTrue(error("{\"fields\":[{\"id\":\"a\",\"type\":\"path\",\"choose\":\"disk\"}]}").contains("\"choose\" must be"));
+        assertTrue(error("{\"fields\":[{\"id\":\"a\",\"type\":\"path\",\"read\":\"all\"}]}").contains("\"read\" must be"));
+        assertTrue(error("{\"fields\":[{\"type\":\"path\"}]}").contains("\"id\" is missing"));
+    }
+
+    @Test
+    public void aPathFieldGivesNothingUntilAnItemIsChosenThenWhatItAsksFor() throws Exception {
+        java.io.File dir = PluginFiles.tempDir();
+        java.io.File file = new java.io.File(dir, "a.txt");
+        java.nio.file.Files.writeString(file.toPath(), "hello");
+        FormPanel p = new FormPanel(FormSpec.parse("{\"fields\":[{\"id\":\"f\",\"type\":\"path\",\"read\":\"text\",\"required\":true,\"label\":\"The file\"}]}"));
+        assertNotNull("required and not chosen", p.problem());
+        assertTrue(p.problem().contains("The file"));
+        assertNull(p.values().get("f"));
+
+        p.setValue("f", file);
+        assertNull(p.problem());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> v = (Map<String, Object>) p.values().get("f");
+        assertEquals(file.getAbsolutePath(), v.get("path"));
+        assertEquals("a.txt", v.get("name"));
+        assertEquals("hello", v.get("text"));
+
+        java.nio.file.Files.delete(file.toPath());
+        assertTrue("an item that is gone is reported", p.problem().contains("does not exist"));
+    }
+
+    @Test
+    public void aPathFieldThatIsNotRequiredMayBeLeftEmpty() throws Exception {
+        FormPanel p = new FormPanel(FormSpec.parse("{\"fields\":[{\"id\":\"f\",\"type\":\"path\"}]}"));
+        assertNull(p.problem());
+        assertNull(p.values().get("f"));
+    }
+
+    @Test
     public void thePanelReturnsDefaultsAndWhatWasEntered() throws Exception {
         FormSpec s = FormSpec.parse("{\"fields\":[{\"id\":\"name\",\"default\":\"x\"},{\"id\":\"width\",\"type\":\"number\",\"default\":80,\"integer\":true,\"min\":1,\"max\":999},"
                 + "{\"id\":\"on\",\"type\":\"checkbox\"},{\"id\":\"mode\",\"type\":\"choice\",\"options\":[\"A\",\"B\"]},{\"id\":\"ratio\",\"type\":\"number\",\"default\":1.5},"

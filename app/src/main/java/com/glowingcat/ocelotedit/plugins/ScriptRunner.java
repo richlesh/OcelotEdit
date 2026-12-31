@@ -150,16 +150,24 @@ public final class ScriptRunner {
         return sb.toString();
     }
 
-    /** Plain data (text, numbers, true and false) as a script object. Nothing from Java is exposed. */
+    /** Plain data (text, numbers, true and false, lists, and objects of those) as a script object. Nothing from Java is exposed. */
     private static Scriptable toJs(Context cx, Scriptable scope, Map<String, Object> values) {
         Scriptable o = cx.newObject(scope);
-        for (Map.Entry<String, Object> e : values.entrySet()) {
-            Object v = e.getValue();
-            if (v instanceof Integer || v instanceof Long || v instanceof Float) v = ((Number) v).doubleValue();
-            if (!(v == null || v instanceof String || v instanceof Double || v instanceof Boolean)) v = String.valueOf(v);
-            ScriptableObject.putProperty(o, e.getKey(), v);
-        }
+        for (Map.Entry<String, Object> e : values.entrySet()) ScriptableObject.putProperty(o, e.getKey(), value(cx, scope, e.getValue()));
         return o;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object value(Context cx, Scriptable scope, Object v) {
+        if (v == null || v instanceof String || v instanceof Boolean || v instanceof Double) return v;
+        if (v instanceof Number n) return n.doubleValue();
+        if (v instanceof Map<?, ?> m) return toJs(cx, scope, (Map<String, Object>) m);
+        if (v instanceof java.util.List<?> list) {
+            Object[] items = new Object[list.size()];
+            for (int i = 0; i < items.length; i++) items[i] = value(cx, scope, list.get(i));
+            return cx.newArray(scope, items);
+        }
+        return String.valueOf(v);
     }
 
     /** console.log and friends, written to the standard error stream (visible when OcelotEdit is started from a terminal). */

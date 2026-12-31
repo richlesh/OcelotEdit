@@ -77,7 +77,7 @@ final class GetPluginsDialog extends JDialog {
         split.setResizeWeight(0.7);
         split.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
 
-        JLabel note = new JLabel("<html>A plugin runs in a sandbox: it cannot read your files or use the network. It can change the text you run it on, so install plugins from people you trust.</html>");
+        JLabel note = new JLabel("<html>A plugin runs in a sandbox: it cannot open your files or use the network, except a file or folder you pick for it in its own dialog. It can change the text you run it on, so install plugins from people you trust.</html>");
         note.setBorder(BorderFactory.createEmptyBorder(6, 12, 2, 12));
         note.setFont(note.getFont().deriveFont(Font.PLAIN, 11f));
 

@@ -43,6 +43,19 @@ public class ScriptRunnerTest {
     }
 
     @Test
+    public void objectsAndListsInTheOptionsReachTheScript() throws Exception {
+        Map<String, Object> entry1 = new java.util.LinkedHashMap<>(Map.of("name", "a.txt", "size", 12.0, "directory", false));
+        Map<String, Object> entry2 = new java.util.LinkedHashMap<>(Map.of("name", "sub", "size", 0, "directory", true));
+        Map<String, Object> folder = new java.util.LinkedHashMap<>();
+        folder.put("path", "/tmp/x");
+        folder.put("entries", java.util.List.of(entry1, entry2));
+        folder.put("error", null);
+        String script = "function f(text, options) { var e = options.folder.entries; "
+                + "return [options.folder.path, e.length, e[0].name, e[0].size + 1, e[1].directory, options.folder.error, Array.isArray(e), typeof e[1].size].join('|'); }";
+        assertEquals("/tmp/x|2|a.txt|13|true||true|number", run(script, "f", "x", Map.of("folder", folder)));
+    }
+
+    @Test
     public void returningNothingMeansNoChange() throws Exception {
         assertNull(run("function f(t) { }", "f", "x", NONE));
         assertNull(run("function f(t) { return null; }", "f", "x", NONE));

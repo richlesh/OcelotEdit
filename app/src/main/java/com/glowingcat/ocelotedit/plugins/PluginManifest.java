@@ -20,10 +20,18 @@ public final class PluginManifest {
      * One line of the plugin's menu. It is a command (it has a {@code function}), a submenu (it has
      * {@code items}), or a separator.
      */
-    public record Entry(String label, String function, String dialog, List<Entry> items, boolean separator) {
+    public record Entry(String label, String function, String dialog, List<Entry> items, boolean separator, String mode) {
         public boolean isCommand() { return function != null; }
         public boolean isSubmenu() { return items != null; }
+
+        /** True if the command's result goes at the caret, or over the selection, and never replaces the whole document. */
+        public boolean isInsert() { return INSERT.equals(mode); }
     }
+
+    /** The command works on the selection, or on the whole document if there is none, and its result replaces that. */
+    public static final String REPLACE = "replace";
+    /** The command's result is put at the caret, or over the selection. */
+    public static final String INSERT = "insert";
 
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
     private static final Pattern FUNCTION = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
@@ -96,18 +104,20 @@ public final class PluginManifest {
         PluginPackage.clean(script);
         if (!o.has("menu") || !o.get("menu").isJsonObject()) throw new PluginException("\"menu\" is missing. It must be an object with a \"label\".");
         int[] count = {0};
-        Entry menu = entry(o.getAsJsonObject("menu"), 0, false, count, "menu");
+        String mode = mode(o, REPLACE, "plugin.json");
+        Entry menu = entry(o.getAsJsonObject("menu"), 0, false, count, "menu", mode);
         return new PluginManifest(id, name, version, author, description, script, menu);
     }
 
-    private static Entry entry(JsonObject o, int depth, boolean inSubmenu, int[] count, String where) throws PluginException {
+    private static Entry entry(JsonObject o, int depth, boolean inSubmenu, int[] count, String where, String inherited) throws PluginException {
         if (depth >= MAX_DEPTH) throw new PluginException(where + ": menus may be nested only " + (MAX_DEPTH - 1) + " levels deep.");
         if (++count[0] > MAX_ENTRIES) throw new PluginException("The menu has more than " + MAX_ENTRIES + " items.");
         if (o.has("separator") && o.get("separator").isJsonPrimitive() && o.get("separator").getAsBoolean()) {
             if (!inSubmenu) throw new PluginException(where + ": a separator can only be an item inside a submenu.");
-            return new Entry(null, null, null, null, true);
+            return new Entry(null, null, null, null, true, inherited);
         }
         String label = string(o, "label", true, 60, where);
+        String mode = mode(o, inherited, where);
         boolean hasFunction = o.has("function");
         boolean hasItems = o.has("items");
         if (hasFunction == hasItems) {
@@ -121,7 +131,7 @@ public final class PluginManifest {
             String dialog = string(o, "dialog", false, 200, where);
             if (dialog != null && dialog.isEmpty()) dialog = null;
             if (dialog != null) PluginPackage.clean(dialog);
-            return new Entry(label, function, dialog, null, false);
+            return new Entry(label, function, dialog, null, false, mode);
         }
         if (o.has("dialog")) throw new PluginException(where + " (\"" + label + "\"): a submenu cannot have a \"dialog\".");
         if (!o.get("items").isJsonArray() || o.getAsJsonArray("items").isEmpty()) {
@@ -131,9 +141,19 @@ public final class PluginManifest {
         List<Entry> items = new ArrayList<>();
         for (int i = 0; i < array.size(); i++) {
             if (!array.get(i).isJsonObject()) throw new PluginException(where + " (\"" + label + "\"): item " + (i + 1) + " is not an object.");
-            items.add(entry(array.get(i).getAsJsonObject(), depth + 1, true, count, where + " > item " + (i + 1)));
+            items.add(entry(array.get(i).getAsJsonObject(), depth + 1, true, count, where + " > item " + (i + 1), mode));
         }
-        return new Entry(label, null, null, List.copyOf(items), false);
+        return new Entry(label, null, null, List.copyOf(items), false, mode);
+    }
+
+    /** The "mode" of a plugin, submenu or command: "replace" or "insert". It is inherited from the level above when missing. */
+    private static String mode(JsonObject o, String inherited, String where) throws PluginException {
+        if (!o.has("mode") || o.get("mode").isJsonNull()) return inherited;
+        String m = string(o, "mode", true, 20, where.equals("plugin.json") ? "plugin.json" : where);
+        if (!m.equals(REPLACE) && !m.equals(INSERT)) {
+            throw new PluginException(where + ": \"mode\" must be \"replace\" or \"insert\", not \"" + m + "\".");
+        }
+        return m;
     }
 
     private static String string(JsonObject o, String key, boolean required, int max) throws PluginException {

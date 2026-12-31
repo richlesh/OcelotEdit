@@ -1,12 +1,13 @@
 # OcelotEdit example plugins
 
-Three plugins that show how plugins are written. Each is a folder with a `plugin.json`, a `main.js`, and, if it asks for input, a dialog file in `dialogs/`. The Plugin Developer Guide in `UserGuide.textbundle` explains every part.
+Four plugins that show how plugins are written. Each is a folder with a `plugin.json`, a `main.js`, and, if it asks for input, a dialog file in `dialogs/`. The Plugin Developer Guide in `UserGuide.textbundle` explains every part.
 
 | Folder | Plugin | Shows |
 |--------|--------|-------|
 | `sort-lines` | Sort Lines | One command with a dialog that has a choice and three check boxes |
 | `text-case` | Text Case | A submenu of commands with no dialog |
 | `line-wrap` | Line Wrap | A submenu where one command has a dialog (a number) and one does not |
+| `insert` | Insert | Insert mode (results go at the caret), separators in a submenu, and dialogs that pick a file or folder |
 
 ## Use one
 

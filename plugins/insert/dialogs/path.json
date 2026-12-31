@@ -1,0 +1,19 @@
+{
+  "title": "Insert File or Folder Path",
+  "fields": [
+    {
+      "id": "item",
+      "label": "File or folder",
+      "type": "path",
+      "choose": "any",
+      "required": true
+    },
+    {
+      "id": "style",
+      "label": "Insert",
+      "type": "choice",
+      "options": ["Full path", "Name only", "Containing folder"],
+      "default": "Full path"
+    }
+  ]
+}

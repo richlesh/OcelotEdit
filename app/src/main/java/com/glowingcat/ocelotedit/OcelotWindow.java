@@ -1115,7 +1115,10 @@ public class OcelotWindow {
         int start = area.getSelectionStart();
         int end = area.getSelectionEnd();
         boolean selection = end > start;
-        String input = selection ? full.substring(start, end) : full;
+        // An insert command is given the selection, or nothing, and its result goes at the caret or over the selection.
+        // Any other command is given the selection, or the whole document, and its result replaces that.
+        boolean insert = entry.isInsert();
+        String input = selection ? full.substring(start, end) : insert ? "" : full;
         PluginManifest manifest = plugin.manifest();
 
         Map<String, Object> options = new java.util.LinkedHashMap<>();
@@ -1137,12 +1140,14 @@ public class OcelotWindow {
         context.put("fileName", file == null ? "" : file.name());
         context.put("syntax", doc.syntax());
         context.put("lineEnding", lineEndingName(doc.lineEnding()));
+        context.put("mode", entry.mode());
+        context.put("now", (double) System.currentTimeMillis());
 
         pluginRunning = true;
         String function = entry.function();
         pluginJob = PluginJob.start(
                 cancelled -> ScriptRunner.run(plugin.pkg(), manifest, function, input, options, context, cancelled),
-                outcome -> finishPlugin(manifest.name(), doc, area, full, start, end, selection, input, outcome));
+                outcome -> finishPlugin(manifest.name(), doc, area, full, start, end, selection, insert, input, outcome));
         if (pluginRunning) {
             // A quick plugin finishes before anyone notices. A slow one gets a small window with Cancel.
             pluginTimer = new javax.swing.Timer(500, e -> showPluginRunning(manifest.name()));
@@ -1170,7 +1175,7 @@ public class OcelotWindow {
     }
 
     private void finishPlugin(String name, TextDocument doc, RSyntaxTextArea area, String full, int start, int end,
-                              boolean selection, String input, PluginJob.Outcome outcome) {
+                              boolean selection, boolean insert, String input, PluginJob.Outcome outcome) {
         pluginRunning = false;
         pluginJob = null;
         if (pluginTimer != null) pluginTimer.stop();
@@ -1184,7 +1189,10 @@ public class OcelotWindow {
             return;
         }
         String result = outcome.result();
-        if (result == null || result.equals(input)) return;
+        if (result == null) return;
+        // The editor keeps line breaks as \n and writes the file's own line ending when it saves
+        result = result.replace("\r\n", "\n").replace('\r', '\n');
+        if (result.equals(input)) return;
         if (doc.textArea() != area || !area.getText().equals(full)) {
             prompts.error(frame, name, "The document changed while the plugin was running, so its result was not used.");
             return;
@@ -1195,15 +1203,17 @@ public class OcelotWindow {
         } catch (javax.swing.text.BadLocationException e) {
             // keep the top
         }
-        int from = selection ? start : 0;
-        int to = selection ? end : full.length();
+        int from = selection || insert ? start : 0;
+        int to = selection || insert ? end : full.length();
         area.beginAtomicEdit();
         try {
             area.replaceRange(result, from, to);
         } finally {
             area.endAtomicEdit();
         }
-        if (selection) {
+        if (insert) {
+            area.setCaretPosition(from + result.length()); // after what was inserted
+        } else if (selection) {
             area.select(from, from + result.length());
         } else {
             try {

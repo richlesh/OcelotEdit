@@ -1,0 +1,33 @@
+{
+  "title": "Insert Folder Listing",
+  "fields": [
+    {
+      "id": "folder",
+      "label": "Folder",
+      "type": "path",
+      "choose": "folder",
+      "read": "listing",
+      "required": true,
+      "help": "The items directly in the folder, not the ones in its subfolders."
+    },
+    {
+      "id": "format",
+      "label": "Show",
+      "type": "choice",
+      "options": ["Names", "Names and sizes", "Full paths"],
+      "default": "Names"
+    },
+    {
+      "id": "folders",
+      "label": "Include folders (shown with a / after the name)",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "id": "hidden",
+      "label": "Include hidden items",
+      "type": "checkbox",
+      "default": false
+    }
+  ]
+}

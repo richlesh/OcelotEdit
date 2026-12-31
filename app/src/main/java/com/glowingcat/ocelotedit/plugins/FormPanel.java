@@ -5,6 +5,7 @@ package com.glowingcat.ocelotedit.plugins;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -80,6 +81,9 @@ public final class FormPanel extends JPanel {
                 area.setWrapStyleWord(true);
                 return area;
             }
+            case PATH -> {
+                return new PathInput(f);
+            }
             case NUMBER -> {
                 JSpinner spinner = new JSpinner(new SpinnerNumberModel(((Number) f.defaultValue()).doubleValue(), f.min(), f.max(), f.step()));
                 JSpinner.NumberEditor editor = new JSpinner.NumberEditor(spinner, f.integer() ? "#" : "#.###########");
@@ -98,6 +102,43 @@ public final class FormPanel extends JPanel {
         }
     }
 
+    /** The folder the last file chooser was in, so the next one starts there. */
+    private static File lastFolder;
+
+    /** A file or folder the user picks: a box that shows the choice and a button that opens the file chooser. */
+    private static final class PathInput extends JPanel {
+        private final FormSpec.Field field;
+        private final JTextField shown = new JTextField(26);
+        private File chosen;
+
+        PathInput(FormSpec.Field field) {
+            super(new BorderLayout(6, 0));
+            this.field = field;
+            shown.setEditable(false);
+            JButton choose = new JButton("Choose...");
+            choose.addActionListener(e -> choose());
+            add(shown, BorderLayout.CENTER);
+            add(choose, BorderLayout.EAST);
+        }
+
+        private void choose() {
+            JFileChooser chooser = new JFileChooser(chosen != null ? chosen.getParentFile() : lastFolder != null ? lastFolder : new File(System.getProperty("user.home")));
+            chooser.setFileSelectionMode(switch (field.choose()) {
+                case "folder" -> JFileChooser.DIRECTORIES_ONLY;
+                case "any" -> JFileChooser.FILES_AND_DIRECTORIES;
+                default -> JFileChooser.FILES_ONLY;
+            });
+            chooser.setDialogTitle(field.label());
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) set(chooser.getSelectedFile());
+        }
+
+        void set(File file) {
+            chosen = file == null ? null : file.getAbsoluteFile();
+            shown.setText(chosen == null ? "" : chosen.getPath());
+            if (chosen != null) lastFolder = chosen.isDirectory() ? chosen : chosen.getParentFile();
+        }
+    }
+
     private static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
     }
@@ -113,6 +154,7 @@ public final class FormPanel extends JPanel {
         else if (c instanceof JCheckBox b) b.setSelected((Boolean) value);
         else if (c instanceof JComboBox<?> x) x.setSelectedItem(value);
         else if (c instanceof JSpinner s) s.setValue(((Number) value).doubleValue());
+        else if (c instanceof PathInput p) p.set(value instanceof File file ? file : new File(String.valueOf(value)));
     }
 
     /** Null if the form is complete, else what is missing. Fields that cannot be wrong (checkboxes, choices) are not checked. */
@@ -122,6 +164,10 @@ public final class FormPanel extends JPanel {
             if (f.required() && (e.getValue() instanceof JTextField || e.getValue() instanceof JTextArea)) {
                 String v = e.getValue() instanceof JTextField t ? t.getText() : ((JTextArea) e.getValue()).getText();
                 if (v.isBlank()) return "\"" + f.label() + "\" is needed.";
+            }
+            if (e.getValue() instanceof PathInput p) {
+                if (p.chosen == null && f.required()) return "\"" + f.label() + "\" is needed.";
+                if (p.chosen != null && !p.chosen.exists()) return p.chosen.getName() + " does not exist.";
             }
             if (e.getValue() instanceof JSpinner s) {
                 try {
@@ -145,6 +191,7 @@ public final class FormPanel extends JPanel {
             else if (c instanceof JTextArea a) v = a.getText();
             else if (c instanceof JCheckBox b) v = b.isSelected();
             else if (c instanceof JComboBox<?> x) v = String.valueOf(x.getSelectedItem());
+            else if (c instanceof PathInput p) v = p.chosen == null ? null : PathValue.of(p.chosen, f.read());
             else {
                 double d = ((Number) ((JSpinner) c).getValue()).doubleValue();
                 v = f.integer() ? (double) Math.round(d) : d;

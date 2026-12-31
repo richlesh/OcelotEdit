@@ -170,6 +170,16 @@ The text column shows the bytes as ASCII, as a one-byte character set, as UTF-8,
 
 A file is read as needed and never loaded as a whole, so a file of several gigabytes opens at once. Your edits are kept as a list of changes, so inserting or deleting in the middle of a huge file costs nothing. **Saving** writes a new file next to the original and then moves it into place, keeping the permissions and symbolic links. It copies the whole file, so saving a very large file takes as long as copying it. Saving clears the undo history of the hex editor.
 
+### Insert Commands
+
+Most commands change the text they are given. An **insert** command adds text instead: a date, a file's contents, a unique identifier. Set `"mode": "insert"` on the plugin, on a submenu, or on a single command (see [The Menu](#the-menu)). Then:
+
+- `text` is the selected text, or an empty string if nothing is selected. The command never gets the whole document.
+- What the function returns goes **at the caret**, or **in place of the selection**. The rest of the document is not touched, and the caret ends up after what was inserted.
+- It is one change, so one **Undo** takes it back.
+
+The Insert plugin is built this way. Its `plugin.json` has `"mode": "insert"` once, at the top, and every command inherits it.
+
 ### Limits
 
 Replace and Print are for text. When you switch from hex to text, OcelotEdit asks first if the text editor could not write the same bytes back (for example because some are not valid in the encoding, or because the line endings are mixed). The undo history of either editor is dropped when you switch.
@@ -222,13 +232,13 @@ Files larger than 100 MB are not previewed, and the pane says so.
 
 ## Plugins
 
-Plugins add commands to the **Plugins** menu. A plugin is a small JavaScript program that gets the text you are working on and gives back the text to put in its place: sort lines, change case, wrap lines, clean up a format, and so on. Three plugins are included as examples (see [Example Plugins](#example-plugins)), and you can write your own (see the [Plugin Developer Guide](#plugin-developer-guide)).
+Plugins add commands to the **Plugins** menu. A plugin is a small JavaScript program that gets the text you are working on and gives back the text to put in its place: sort lines, change case, wrap lines, clean up a format, and so on. Four example plugins are published with OcelotEdit (see [Example Plugins](#example-plugins)), and you can write your own (see the [Plugin Developer Guide](#plugin-developer-guide)).
 
 ### Running a Plugin Command
 
 The **Plugins** menu sits between **Search** and **View**. **Manage Plugins...** is at the top, and the commands of each installed plugin follow it. A plugin with several commands has a submenu.
 
-- A command works on the **selected text**. If nothing is selected, it works on the **whole document**.
+- A command works on the **selected text**. If nothing is selected, it works on the **whole document**. An **insert** command, such as the ones in the **Insert** plugin, is different: it puts its result at the **caret**, or in place of the selection, and leaves the rest of the document alone.
 - If the command needs more information, a dialog asks for it first. **Cancel** leaves your text alone.
 - The result replaces the text as **one change**, so a single **Undo** takes it back. If the plugin returns the text unchanged, nothing happens and the file is not marked as changed.
 - Commands work in the text editor. They are dimmed in the hex editor and when no file is open.
@@ -283,11 +293,12 @@ The easiest way to get them is **Manage Plugins > Get Plugins...**. They are als
 |--------|----------|
 | **Sort Lines** | **Sort Lines...** asks for **Ascending** or **Descending** order, **Numeric** order (by the number at the start of each line), whether to **ignore leading whitespace**, and whether the sort is **case sensitive**. Lines that compare equal keep their order. Text is compared by character code, so the result is the same on every computer. |
 | **Text Case** | **Upper Case**, **Lower Case**, and **Title Case** (a capital letter at the start of each word, after a space, hyphen, dash, opening bracket or double quote). |
+| **Insert** | Puts something at the caret, or in place of the selection: **File Contents...** (a text file you pick), **File/Folder Path...** (full path, name only, or the containing folder), **Folder Listing...** (names, names with sizes, or full paths), **Lorem Ipsum...** (paragraphs, sentences or words), **Current Date** and **Current Time** (short and long), **Timestamp** (short, and full in ISO 8601 with the time zone), **Unique Identifier** (a random UUID), and **Emoji from shortcode...** (such as `tada` or `:heart:`; a part of a name works when it fits only one emoji). |
 | **Line Wrap** | **Wrap...** asks for a column and breaks longer lines at spaces (a word longer than the column stays whole, and continuation lines keep the indentation). **Unwrap** joins the lines of each paragraph into one line. Blank lines separate paragraphs. |
 
 ### Plugin Safety
 
-A plugin is a program, and it can change your text, so install plugins only from people you trust. OcelotEdit limits what a plugin can do. It runs in a sandbox with **no access to your files, the network, or other programs**. It can see only the text it is given and the answers from its dialog, and it is stopped after 10 seconds or when you press **Cancel**. The only thing a plugin can change is the text it is asked to work on, and you can always **Undo**.
+A plugin is a program, and it can change your text, so install plugins only from people you trust. OcelotEdit limits what a plugin can do. It runs in a sandbox with **no access to your files, the network, or other programs**. It can see only the text it is given and the answers from its dialog. When a dialog has a field for a file or folder, the plugin sees **that file or folder, and nothing else**: the one you pick in the file chooser. It cannot open any other file. A plugin is stopped after 10 seconds or when you press **Cancel**. The only thing a plugin can change is the text it is asked to work on, and you can always **Undo**.
 
 A plugin could still use a lot of memory. If OcelotEdit seems stuck, press **Cancel** in the **Running** window.
 
@@ -450,6 +461,7 @@ The repository's `plugins/package.sh` does this for each example plugin and writ
 | `author` | no | Who wrote it. |
 | `description` | no | A few sentences about what it does. |
 | `script` | yes | The path of the JavaScript file. |
+| `mode` | no | `replace` (the default) or `insert`. It sets how the result of every command is used (see [Insert Commands](#insert-commands)). A submenu or a single command can set its own. |
 | `menu` | yes | The plugin's line in the Plugins menu (see below). |
 
 Other keys are ignored, so a plugin written for a newer version can still be loaded.
@@ -487,6 +499,7 @@ A plugin with several commands uses a submenu:
 | `label` | The text of the menu line (up to 60 characters). By custom, a command that asks for input ends with `...`. |
 | `function` | The name of the JavaScript function to call. It must be a plain function name. |
 | `dialog` | Optional. The path of a dialog file. The dialog is shown before the function runs. |
+| `mode` | Optional. `replace` or `insert`, for this command (or for every command in this submenu). It overrides the `mode` of the plugin. |
 | `items` | The lines of a submenu. A submenu inside a submenu is allowed, one level deep. |
 
 A plugin may have at most 200 menu lines.
@@ -501,7 +514,7 @@ function name(text, options, context) {
 
 | Argument | What it is |
 |----------|-----------|
-| `text` | The selected text, or the whole document if nothing is selected. Line breaks are always `\n`. OcelotEdit converts them back to the file's own line ending when it saves. |
+| `text` | The selected text, or the whole document if nothing is selected (for an insert command: the selected text, or an empty string). Line breaks are always `\n`. OcelotEdit converts them back to the file's own line ending when it saves. |
 | `options` | An object with the answers from the command's dialog, by field id (see [Dialogs](#dialogs)). It is an empty object (`{}`) if the command has no dialog. |
 | `context` | An object that describes where the text came from (see below). |
 
@@ -513,12 +526,14 @@ function name(text, options, context) {
 | `fileName` | The name of the file, such as `notes.json`, or the name of an unsaved document |
 | `syntax` | The syntax of the document as a MIME-style name, such as `text/json`, `text/xml`, `text/java`, or `text/plain` |
 | `lineEnding` | `"LF"`, `"CRLF"`, or `"CR"`, the line ending of the file |
+| `mode` | `"replace"` or `"insert"`, how the result of this command is used |
+| `now` | The time the command was chosen, as a number of milliseconds since 1970, for `new Date(context.now)`. A script can use `Date.now()` too, but `context.now` is the moment the user chose the command, and it lets a plugin be tested with a fixed time. |
 
 What the function returns:
 
 | Return value | Result |
 |--------------|--------|
-| A string | The text replaces `text`. This can be longer or shorter, or an empty string. |
+| A string | The text replaces `text` (or, for an insert command, goes where the caret or the selection is). It can be longer or shorter, or an empty string. Line breaks (`\r\n`, `\r`) are turned into `\n`. |
 | Nothing, `null`, or `undefined` | No change. |
 | Anything else (a number, an object...) | An error: "The function must return text". |
 
@@ -569,7 +584,38 @@ The types:
 | `number` | Number box with arrows | Number | `default` (0, or the nearest allowed value, if missing), `min`, `max`, `step` (default 1), `integer` (`true` rounds the value to a whole number) |
 | `checkbox` | Check box (the `label` is its text) | `true` or `false` | `default` (`true` or `false`, default `false`) |
 | `choice` | Pop-up menu | String, one of the options | `options` (a list of strings, required), `default` (one of the options, the first if missing) |
+| `path` | A box and a **Choose...** button for a file chooser | An object about the item chosen, or `null` if none was chosen (see below) | `choose` (`file`, `folder` or `any`; default `file`), `read` (`none`, `text` or `listing`; default `none`), `required` |
 | `label` | Fixed text, no value | none | `label` (the text) |
+
+#### Path fields
+
+A plugin cannot open files or folders by itself. A `path` field is how it is given one: the user picks a file or folder in the ordinary file chooser, and the plugin receives **that item and what the field asks for, and nothing more**. The value in `options` is `null` if nothing was chosen (a field that is not `required` may be left empty), or an object with:
+
+| Property | Meaning |
+|----------|---------|
+| `path` | The full path, such as `/Users/ada/notes.txt` |
+| `name` | The name of the file or folder |
+| `parent` | The path of the folder it is in |
+| `directory` | `true` for a folder |
+| `size` | The size in bytes (0 for a folder) |
+| `modified` | When it last changed, in milliseconds since 1970 |
+| `text` | With `"read": "text"` and a file: the file's text, with `\n` line breaks, or `null` if it could not be read as text. The file must be UTF-8 text of at most 1 MB. |
+| `entries` | With `"read": "listing"` and a folder: the items directly in the folder (not in its subfolders), sorted by name, at most 1,000. Each has `name`, `directory`, `hidden`, `size` and `modified`. |
+| `truncated` | With a listing: `true` if the folder has more than 1,000 items |
+| `error` | With `text` or `listing`: why the text or the list is missing, or `null` |
+
+For example, a command that inserts a file's text:
+
+```json
+{ "id": "file", "label": "File", "type": "path", "choose": "file", "read": "text", "required": true }
+```
+
+```javascript
+function fileContents(text, options) {
+  if (options.file.text === null) throw new Error(options.file.error);
+  return options.file.text;
+}
+```
 
 A mistake in a dialog file is reported when the plugin is loaded, with the field number, and **Manage Plugins** shows the plugin as one that cannot be used.
 
@@ -606,6 +652,8 @@ There is **no** browser or Node.js environment: no `window`, `document`, `requir
 | Size of a plugin file | 1 MB each (`plugin.json`, the script, and each dialog) |
 | Text the function may return | 64 million characters |
 | Menu lines in a plugin | 200 |
+| Text read from a file by a path field | 1 MB, UTF-8 |
+| Items listed from a folder by a path field | 1,000 |
 | Fields in a dialog | 40 |
 
 Memory is not limited, so a script that builds a huge string can make OcelotEdit run out of memory. Test with large text.
@@ -642,7 +690,7 @@ Change a plugin's `version` in its `plugin.json` when you change the plugin: tha
 - Keep a final line break the way you found it. The Sort Lines plugin takes it off, sorts, and puts it back.
 - Skip the dialog when a command does not need one. A command without a dialog runs with one click.
 - For several related commands, use one plugin with a submenu and one script, like Text Case.
-- Read the three example plugins in the `plugins` folder of the repository. They are complete, and the tests in the repository run them.
+- Read the four example plugins in the `plugins` folder of the repository. They are complete, and the tests in the repository run them.
 
 ---
 

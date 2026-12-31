@@ -24,7 +24,7 @@ public class ExamplePluginsTest {
         assertTrue("the examples are in " + examples.getAbsolutePath(), new File(examples, "sort-lines/plugin.json").isFile());
         installed = new File(PluginFiles.tempDir(), "plugins");
         installed.mkdirs();
-        for (String name : new String[]{"sort-lines", "text-case", "line-wrap"}) {
+        for (String name : new String[]{"sort-lines", "text-case", "line-wrap", "insert"}) {
             PluginFiles.zipOf(new File(examples, name), new File(installed, name + ".zip"));
         }
     }
@@ -39,7 +39,7 @@ public class ExamplePluginsTest {
 
     private List<PluginRegistry.Plugin> loadFolders() {
         List<PluginRegistry.Plugin> list = new java.util.ArrayList<>();
-        for (String name : new String[]{"sort-lines", "text-case", "line-wrap"}) list.add(PluginRegistry.load(new File(examples, name)));
+        for (String name : new String[]{"sort-lines", "text-case", "line-wrap", "insert"}) list.add(PluginRegistry.load(new File(examples, name)));
         return list;
     }
 
@@ -61,7 +61,7 @@ public class ExamplePluginsTest {
     @Test
     public void everyExampleLoadsAsAFolderAndAsAZip() {
         for (boolean zip : new boolean[]{false, true}) {
-            for (String id : new String[]{"com.glowingcat.sort-lines", "com.glowingcat.text-case", "com.glowingcat.line-wrap"}) {
+            for (String id : new String[]{"com.glowingcat.sort-lines", "com.glowingcat.text-case", "com.glowingcat.line-wrap", "com.glowingcat.insert"}) {
                 PluginRegistry.Plugin p = plugin(id, zip);
                 assertTrue(p.manifest().description().length() > 20);
                 assertEquals("Glowing Cat Software", p.manifest().author());

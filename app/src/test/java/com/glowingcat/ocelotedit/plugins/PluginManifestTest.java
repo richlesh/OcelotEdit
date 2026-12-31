@@ -110,6 +110,34 @@ public class PluginManifestTest {
     }
 
     @Test
+    public void aCommandReplacesByDefaultAndInsertCanBeSetAtAnyLevel() throws Exception {
+        assertEquals("replace", PluginManifest.parse(json("{\"label\":\"X\",\"function\":\"f\"}")).menu().mode());
+        assertFalse(PluginManifest.parse(json("{\"label\":\"X\",\"function\":\"f\"}")).menu().isInsert());
+
+        // On the plugin: every command inherits it
+        PluginManifest all = PluginManifest.parse("{\"id\":\"x\",\"name\":\"X\",\"script\":\"s.js\",\"mode\":\"insert\",\"menu\":{\"label\":\"M\",\"items\":["
+                + "{\"label\":\"A\",\"function\":\"a\"},{\"separator\":true},{\"label\":\"B\",\"function\":\"b\",\"mode\":\"replace\"}]}}");
+        assertTrue(all.menu().items().get(0).isInsert());
+        assertFalse("a command can say otherwise", all.menu().items().get(2).isInsert());
+
+        // On a submenu: its commands inherit it, those outside do not
+        PluginManifest sub = PluginManifest.parse(json("{\"label\":\"M\",\"items\":[{\"label\":\"A\",\"function\":\"a\"},"
+                + "{\"label\":\"S\",\"mode\":\"insert\",\"items\":[{\"label\":\"B\",\"function\":\"b\"}]}]}"));
+        assertFalse(sub.menu().items().get(0).isInsert());
+        assertTrue(sub.menu().items().get(1).items().get(0).isInsert());
+
+        // On one command
+        assertTrue(PluginManifest.parse(json("{\"label\":\"X\",\"function\":\"f\",\"mode\":\"insert\"}")).menu().isInsert());
+    }
+
+    @Test
+    public void aModeThatIsNotKnownIsRefused() {
+        assertTrue(error(json("{\"label\":\"X\",\"function\":\"f\",\"mode\":\"append\"}")).contains("\"mode\" must be"));
+        assertTrue(error("{\"id\":\"x\",\"name\":\"X\",\"script\":\"s.js\",\"mode\":\"append\",\"menu\":{\"label\":\"X\",\"function\":\"f\"}}").contains("\"mode\" must be"));
+        assertTrue(error(json("{\"label\":\"X\",\"function\":\"f\",\"mode\":5}")).contains("must be text"));
+    }
+
+    @Test
     public void separatorsOnlyBelongInsideASubmenuAndNestingIsLimited() {
         assertTrue(error(json("{\"separator\":true}")).contains("separator"));
         String deep = "{\"label\":\"A\",\"items\":[{\"label\":\"B\",\"items\":[{\"label\":\"C\",\"items\":[{\"label\":\"D\",\"function\":\"f\"}]}]}]}";

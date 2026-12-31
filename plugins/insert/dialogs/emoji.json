@@ -1,0 +1,15 @@
+{
+  "title": "Insert Emoji",
+  "fields": [
+    {
+      "type": "label",
+      "label": "Type the name of an emoji, such as smile, tada or :heart:. Several names, separated by spaces, insert several emoji. A part of a name works if it fits only one emoji."
+    },
+    {
+      "id": "shortcode",
+      "label": "Shortcode",
+      "type": "text",
+      "required": true
+    }
+  ]
+}

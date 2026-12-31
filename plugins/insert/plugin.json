@@ -1,0 +1,29 @@
+{
+  "id": "com.glowingcat.insert",
+  "name": "Insert",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Inserts text at the caret, or in place of the selection: the contents of a file, a file or folder path, a folder listing, placeholder text, the current date or time, a unique identifier, or an emoji from its shortcode.",
+  "script": "main.js",
+  "mode": "insert",
+  "menu": {
+    "label": "Insert",
+    "items": [
+      { "label": "File Contents...", "function": "fileContents", "dialog": "dialogs/file-contents.json" },
+      { "label": "File/Folder Path...", "function": "filePath", "dialog": "dialogs/path.json" },
+      { "label": "Folder Listing...", "function": "folderListing", "dialog": "dialogs/listing.json" },
+      { "separator": true },
+      { "label": "Lorem Ipsum...", "function": "loremIpsum", "dialog": "dialogs/lorem.json" },
+      { "separator": true },
+      { "label": "Current Date (short)", "function": "dateShort" },
+      { "label": "Current Date (long)", "function": "dateLong" },
+      { "label": "Current Time (short)", "function": "timeShort" },
+      { "label": "Current Time (long)", "function": "timeLong" },
+      { "label": "Timestamp (short)", "function": "timestampShort" },
+      { "label": "Timestamp (full)", "function": "timestampFull" },
+      { "label": "Unique Identifier", "function": "uniqueIdentifier" },
+      { "separator": true },
+      { "label": "Emoji from shortcode...", "function": "emoji", "dialog": "dialogs/emoji.json" }
+    ]
+  }
+}
