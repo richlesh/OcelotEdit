@@ -1501,6 +1501,10 @@ public class OcelotWindow {
         view.add(item("Toggle Dark Mode", null, e -> toggleDarkMode()));
         menuBar.add(view);
 
+        menuBar.add(com.glowingcat.ocelotedit.folding.FoldMenu.create(() -> {
+            TextDocument d = selectedDocument();
+            return d != null && selectedHex() == null ? d.textArea() : null;
+        }));
         menuBar.add(lsp.createMenu(this::selectedFile));
 
         JMenu window = new JMenu("Window");

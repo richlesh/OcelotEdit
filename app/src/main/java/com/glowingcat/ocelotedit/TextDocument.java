@@ -3,6 +3,7 @@
  */
 package com.glowingcat.ocelotedit;
 
+import com.glowingcat.ocelotedit.folding.FoldingTextArea;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rtextarea.RTextScrollPane;
@@ -21,7 +22,7 @@ final class TextDocument {
     /** Text files larger than this are not opened in the text editor. */
     static final long MAX_BYTES = 64L * 1024 * 1024;
 
-    private final RSyntaxTextArea textArea = new RSyntaxTextArea(25, 80);
+    private final FoldingTextArea textArea = new FoldingTextArea(25, 80);
     private final RTextScrollPane scrollPane;
     private final JPanel component = new JPanel(new BorderLayout());
     private final Runnable onEdited;
@@ -40,6 +41,7 @@ final class TextDocument {
         textArea.setTokenPainterFactory(new CustomTokenPainterFactory());
         scrollPane = new RTextScrollPane(textArea);
         scrollPane.setFoldIndicatorEnabled(true);
+        FoldingTextArea.useTriangles(scrollPane);
         MinimapPanel minimap = new MinimapPanel(textArea);
         minimap.setScrollPane(scrollPane);
         component.add(scrollPane, BorderLayout.CENTER);
@@ -56,7 +58,7 @@ final class TextDocument {
         if (!loading) onEdited.run();
     }
 
-    RSyntaxTextArea textArea() { return textArea; }
+    FoldingTextArea textArea() { return textArea; }
     JComponent component() { return component; }
 
     TextEncoding encoding() { return encoding; }

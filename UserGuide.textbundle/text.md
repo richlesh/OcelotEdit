@@ -20,6 +20,7 @@ OcelotEdit is a file viewer and editor for developers, for macOS, Windows, and L
 - [The Window](#the-window)
 - [Opening Files](#opening-files)
 - [Text Editing](#text-editing)
+- [Folding](#folding)
 - [Encodings and Line Endings](#encodings-and-line-endings)
 - [Checking and Formatting JSON and XML](#checking-and-formatting-json-and-xml)
 - [Hex Editing](#hex-editing)
@@ -117,6 +118,33 @@ It has the usual commands: undo and redo, cut, copy, paste, select all, and a mi
 - **Edit > Convert Tabs to Spaces** and **Convert Spaces to Tabs** change the indentation of the whole document, using the tab size from [Settings](#settings).
 - **View > Word Wrap** and **Show Invisible Characters** are also on the toolbar.
 - **File > Page Setup...** and **Print...** print the document with its highlighting.
+
+---
+
+## Folding
+
+Folding hides a block of lines so you can see the structure of a file. A small triangle appears in the gutter, next to the line numbers, on every line that starts a block. Click it to collapse the block (the triangle points right) or open it again (it points down). A collapsed block shows `...` after its first line, followed by the closing line when it is short, as in `{ ... }` or `<div> ... </div>`. Click that marker to open the block.
+
+Blocks are found for:
+
+- **C family, Java, JavaScript, TypeScript, Go, Rust, CSS, PHP, Perl, JSON:** text between matching `{ }` and `[ ]`, and multi-line `/* */` comments. Braces inside strings and comments are ignored. A line such as `} else {` stays visible.
+- **HTML and XML:** an element from its start tag to its end tag, plus multi-line comments, CDATA sections and processing instructions. Void tags (`br`, `img` and so on), self-closing tags and the contents of `script` and `style` are handled.
+- **Python and YAML:** a line and the more deeply indented lines after it.
+- **Markdown:** a heading with everything up to the next heading of the same or a higher level, and fenced code blocks.
+
+Other languages use the folds of the highlighter where it has them.
+
+The **Fold** menu has:
+
+| Item | Shortcut | What it does |
+|------|----------|--------------|
+| Collapse | `Cmd/Ctrl+Alt+[` | Collapses the block that starts on the caret line, or the block around the caret |
+| Expand | `Cmd/Ctrl+Alt+]` | Opens the collapsed block on the caret line |
+| Collapse All | `Cmd/Ctrl+Shift+-` | Collapses every block |
+| Expand All | `Cmd/Ctrl+Shift+=` | Opens every block |
+| Collapse to Level | | Level 1 collapses everything. Level 2 leaves the outermost blocks open and collapses the blocks inside them, and so on |
+
+Each open file remembers which blocks are collapsed until you close it. Blocks are recomputed a moment after you stop typing, and blocks that are still there keep their state. Find, Replace, Go to Line and Check JSON or XML open any collapsed block that hides the line they move to. Fold items are disabled in the hex editor and for text without blocks.
 
 ---
 
@@ -385,6 +413,7 @@ On macOS the first menu is **OcelotEdit** (About, Settings, Quit). On Windows an
 | **Search** | Find, Replace, Go to Line, Go to Offset |
 | **Plugins** | Manage Plugins, then the commands of each installed plugin |
 | **View** | Show as Hex, Show as Text, Byte Inspector, Word Wrap, Show Invisible Characters, Show/Hide Preview, Toggle Dark Mode |
+| **Fold** | Collapse, Expand, Collapse All, Expand All, Collapse to Level |
 | **Language Server** | Complete, Show Signature, Go to Definition, Find References, Rename Symbol, Code Actions, Format Document, Organize Imports, Language Servers |
 | **Window** | Minimize, Zoom, Previous and Next window, and a list of the windows |
 | **Help** | Online Documentation, Contact Support, Submit a Bug Report, Submit Feature Request, Purchase License Key, License Key, Check for Updates |
