@@ -17,6 +17,10 @@ public class PreferencesDialog extends JDialog {
     private final JCheckBox useTabsBox;
     private final JSpinner tabSizeSpinner;
     private final JCheckBox hexUpperBox;
+    private final JCheckBox lspEnabledBox;
+    private final JCheckBox lspFormatBox;
+    private final JCheckBox lspOrganizeBox;
+    private final JButton lspManageButton;
     private final JTextField ghostscriptField;
     private final JTextField pluginsRepoField;
     private final JSpinner pluginTimeoutSpinner;
@@ -43,6 +47,11 @@ public class PreferencesDialog extends JDialog {
         pluginTimeoutSpinner = new JSpinner(new SpinnerNumberModel(prefs.getPluginTimeoutSeconds(),
                 Preferences.MIN_PLUGIN_TIMEOUT, Preferences.MAX_PLUGIN_TIMEOUT, 1));
         pluginTimeoutSpinner.setToolTipText("A plugin command that runs longer than this is stopped, and your text is not changed.");
+        lspEnabledBox = new JCheckBox("Use language servers", prefs.isLspEnabled());
+        lspFormatBox = new JCheckBox("Format on save", prefs.isLspFormatOnSave());
+        lspOrganizeBox = new JCheckBox("Organize imports on save", prefs.isLspOrganizeImportsOnSave());
+        lspManageButton = new JButton("Manage Language Servers...");
+        lspManageButton.addActionListener(e -> LspSupport.openSettingsDialog(this));
         highlightColor = new Color[]{prefs.getHighlightColorObj()};
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
@@ -113,6 +122,19 @@ public class PreferencesDialog extends JDialog {
         c.insets = new Insets(4, 6, 4, 6);
         c.gridwidth = 1;
 
+        row = header(panel, c, row, "Language servers");
+        for (JComponent box : new JComponent[]{lspEnabledBox, lspFormatBox, lspOrganizeBox, lspManageButton}) {
+            c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.NONE;
+            panel.add(box, c);
+        }
+        c.gridwidth = 1;
+
+        c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(10, 6, 10, 6);
+        panel.add(new JSeparator(), c);
+        c.insets = new Insets(4, 6, 4, 6);
+        c.gridwidth = 1;
+
         row = header(panel, c, row, "Appearance");
         row = field(panel, c, row, "Theme:", themeCombo);
         field(panel, c, row, "Button highlight:", swatch(buttonHighlightColor, "Button Highlight Color"));
@@ -176,6 +198,9 @@ public class PreferencesDialog extends JDialog {
             // keep the last good value
         }
         prefs.setPluginTimeoutSeconds(((Number) pluginTimeoutSpinner.getValue()).intValue());
+        prefs.setLspEnabled(lspEnabledBox.isSelected());
+        prefs.setLspFormatOnSave(lspFormatBox.isSelected());
+        prefs.setLspOrganizeImportsOnSave(lspOrganizeBox.isSelected());
         prefs.setHighlightColor(highlightColor[0]);
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
     }

@@ -56,6 +56,15 @@ public class Preferences {
     /** How long a plugin command may run before it is stopped, in seconds. */
     private int pluginTimeoutSeconds = DEFAULT_PLUGIN_TIMEOUT;
 
+    // --- Language servers ---
+
+    /** Start language servers for open text files. */
+    private boolean lspEnabled = true;
+    /** Format with the language server before saving. */
+    private boolean lspFormatOnSave = false;
+    /** Organize imports with the language server before saving. */
+    private boolean lspOrganizeImportsOnSave = false;
+
     // --- Appearance ---
 
     /** UI theme: "light" or "dark". */
@@ -84,6 +93,13 @@ public class Preferences {
     public void setEditorFontFamily(String family) { this.editorFontFamily = family; }
     public int getEditorFontSize() { return editorFontSize; }
     public void setEditorFontSize(int size) { this.editorFontSize = Math.max(6, Math.min(72, size)); }
+    public boolean isLspEnabled() { return lspEnabled; }
+    public void setLspEnabled(boolean on) { this.lspEnabled = on; }
+    public boolean isLspFormatOnSave() { return lspFormatOnSave; }
+    public void setLspFormatOnSave(boolean on) { this.lspFormatOnSave = on; }
+    public boolean isLspOrganizeImportsOnSave() { return lspOrganizeImportsOnSave; }
+    public void setLspOrganizeImportsOnSave(boolean on) { this.lspOrganizeImportsOnSave = on; }
+
     public boolean isUseTabs() { return useTabs; }
     public void setUseTabs(boolean useTabs) { this.useTabs = useTabs; }
     public int getTabSize() { return tabSize; }
