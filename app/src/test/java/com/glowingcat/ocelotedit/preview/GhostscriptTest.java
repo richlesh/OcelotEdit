@@ -47,10 +47,13 @@ public class GhostscriptTest {
         assertEquals(Optional.of(fake), Ghostscript.find("  " + fake.getPath() + "  "));
         assertEquals("a wrong configured path is not replaced by a search", Optional.empty(),
                 Ghostscript.find(new File(fake.getParentFile(), "nope").getPath()));
-        File notExecutable = File.createTempFile("plain", ".txt");
-        notExecutable.deleteOnExit();
-        notExecutable.setExecutable(false);
-        assertEquals(Optional.empty(), Ghostscript.find(notExecutable.getPath()));
+        // Windows has no executable bit, so any file counts there
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) {
+            File notExecutable = File.createTempFile("plain", ".txt");
+            notExecutable.deleteOnExit();
+            notExecutable.setExecutable(false);
+            assertEquals(Optional.empty(), Ghostscript.find(notExecutable.getPath()));
+        }
     }
 
     @Test

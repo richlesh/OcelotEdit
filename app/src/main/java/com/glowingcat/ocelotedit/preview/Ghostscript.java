@@ -101,6 +101,14 @@ public final class Ghostscript {
         return EPS.matcher(first).find();
     }
 
+    private static void deleteScratch(java.nio.file.Path dir) {
+        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(dir)) {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+        } catch (IOException | RuntimeException e) {
+            // A leftover empty folder in the temporary directory does no harm
+        }
+    }
+
     /**
      * Draws one page.
      *
@@ -119,9 +127,18 @@ public final class Ghostscript {
         // Messages go to stderr so that stdout is nothing but the picture
         cmd.addAll(List.of("-sstdout=%stderr", "-sOutputFile=-", "-"));
 
+        // Safe mode still lets Ghostscript write in its temporary folder, so that folder is a private, empty one
+        java.nio.file.Path scratch = java.nio.file.Files.createTempDirectory("ocelot-gs");
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(false);
-        Process p = pb.start();
+        for (String name : new String[]{"TMPDIR", "TMP", "TEMP", "GS_TMPDIR"}) pb.environment().put(name, scratch.toString());
+        Process p;
+        try {
+            p = pb.start();
+        } catch (IOException | RuntimeException e) {
+            deleteScratch(scratch);
+            throw e;
+        }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         Thread feeder = pump(() -> {
@@ -149,6 +166,7 @@ public final class Ghostscript {
         } finally {
             if (p.isAlive()) p.destroyForcibly();
             feeder.interrupt();
+            deleteScratch(scratch);
         }
         byte[] png = out.toByteArray();
         String message = firstLine(err.toString(StandardCharsets.ISO_8859_1));
