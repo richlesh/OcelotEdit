@@ -157,6 +157,26 @@ public class PreferencesTest {
     }
 
     @Test
+    public void thePluginTimeLimitDefaultsToTenSecondsStaysInRangeAndIsSaved() throws Exception {
+        assertEquals(10, new Preferences().getPluginTimeoutSeconds());
+        Preferences p = new Preferences();
+        p.setPluginTimeoutSeconds(0);
+        assertEquals(1, p.getPluginTimeoutSeconds());
+        p.setPluginTimeoutSeconds(100_000);
+        assertEquals(3600, p.getPluginTimeoutSeconds());
+        p = Preferences.load();
+        p.setPluginTimeoutSeconds(90);
+        p.save();
+        assertEquals(90, Preferences.load().getPluginTimeoutSeconds());
+        // A settings file from before the setting existed, or with a broken value, gets the default
+        java.nio.file.Path file = ConfigPaths.file("ocelotedit-settings.json", null);
+        java.nio.file.Files.writeString(file, "{\"pluginTimeoutSeconds\": -5}");
+        assertEquals(10, Preferences.load().getPluginTimeoutSeconds());
+        java.nio.file.Files.writeString(file, "{}");
+        assertEquals(10, Preferences.load().getPluginTimeoutSeconds());
+    }
+
+    @Test
     public void thePluginsRepoUrlIsSavedAndLoaded() {
         Preferences p = Preferences.load();
         p.setPluginsRepoUrl("https://example.com/releases/latest");

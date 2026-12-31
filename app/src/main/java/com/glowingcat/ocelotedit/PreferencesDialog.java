@@ -19,6 +19,7 @@ public class PreferencesDialog extends JDialog {
     private final JCheckBox hexUpperBox;
     private final JTextField ghostscriptField;
     private final JTextField pluginsRepoField;
+    private final JSpinner pluginTimeoutSpinner;
     private final Color[] highlightColor;
     private final Color[] buttonHighlightColor;
     private boolean confirmed = false;
@@ -39,6 +40,9 @@ public class PreferencesDialog extends JDialog {
         ghostscriptField.setToolTipText("Leave blank to look for Ghostscript in the usual places");
         pluginsRepoField = new JTextField(prefs.getPluginsRepoUrl(), 30);
         pluginsRepoField.setToolTipText("Get Plugins starts here. Leave it as it is to get the plugins of the newest OcelotEdit release.");
+        pluginTimeoutSpinner = new JSpinner(new SpinnerNumberModel(prefs.getPluginTimeoutSeconds(),
+                Preferences.MIN_PLUGIN_TIMEOUT, Preferences.MAX_PLUGIN_TIMEOUT, 1));
+        pluginTimeoutSpinner.setToolTipText("A plugin command that runs longer than this is stopped, and your text is not changed.");
         highlightColor = new Color[]{prefs.getHighlightColorObj()};
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
@@ -101,6 +105,7 @@ public class PreferencesDialog extends JDialog {
         c.gridwidth = 1;
         row = header(panel, c, row, "Plugins");
         row = field(panel, c, row, "Plugins repo URL:", pluginsRepoField);
+        row = field(panel, c, row, "Time limit (seconds):", pluginTimeoutSpinner);
 
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(10, 6, 10, 6);
@@ -165,6 +170,12 @@ public class PreferencesDialog extends JDialog {
         prefs.setHexUppercase(hexUpperBox.isSelected());
         prefs.setGhostscriptPath(ghostscriptField.getText());
         prefs.setPluginsRepoUrl(pluginsRepoField.getText());
+        try {
+            pluginTimeoutSpinner.commitEdit(); // a number typed but not yet confirmed with Return
+        } catch (java.text.ParseException e) {
+            // keep the last good value
+        }
+        prefs.setPluginTimeoutSeconds(((Number) pluginTimeoutSpinner.getValue()).intValue());
         prefs.setHighlightColor(highlightColor[0]);
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
     }

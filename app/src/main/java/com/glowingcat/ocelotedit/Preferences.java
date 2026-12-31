@@ -50,6 +50,12 @@ public class Preferences {
     /** The address Plugins > Manage Plugins > Get Plugins starts from. It may redirect, as GitHub's "latest" address does. */
     private String pluginsRepoUrl = DEFAULT_PLUGINS_REPO_URL;
 
+    /** The allowed range of the plugin time limit, in seconds. */
+    public static final int MIN_PLUGIN_TIMEOUT = 1, MAX_PLUGIN_TIMEOUT = 3600, DEFAULT_PLUGIN_TIMEOUT = 10;
+
+    /** How long a plugin command may run before it is stopped, in seconds. */
+    private int pluginTimeoutSeconds = DEFAULT_PLUGIN_TIMEOUT;
+
     // --- Appearance ---
 
     /** UI theme: "light" or "dark". */
@@ -84,6 +90,11 @@ public class Preferences {
     public void setTabSize(int tabSize) { this.tabSize = Math.max(1, Math.min(8, tabSize)); }
 
     public String getPluginsRepoUrl() { return pluginsRepoUrl == null || pluginsRepoUrl.isBlank() ? DEFAULT_PLUGINS_REPO_URL : pluginsRepoUrl; }
+    public int getPluginTimeoutSeconds() {
+        // A missing or broken value in the file reads as 0
+        return pluginTimeoutSeconds <= 0 ? DEFAULT_PLUGIN_TIMEOUT : Math.min(MAX_PLUGIN_TIMEOUT, pluginTimeoutSeconds);
+    }
+    public void setPluginTimeoutSeconds(int seconds) { this.pluginTimeoutSeconds = Math.max(MIN_PLUGIN_TIMEOUT, Math.min(MAX_PLUGIN_TIMEOUT, seconds)); }
     public void setPluginsRepoUrl(String url) { this.pluginsRepoUrl = url == null || url.isBlank() ? DEFAULT_PLUGINS_REPO_URL : url.trim(); }
     public String getGhostscriptPath() { return ghostscriptPath == null ? "" : ghostscriptPath; }
     public void setGhostscriptPath(String path) { this.ghostscriptPath = path == null ? "" : path.trim(); }

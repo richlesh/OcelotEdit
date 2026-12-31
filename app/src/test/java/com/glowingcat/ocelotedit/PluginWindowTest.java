@@ -251,6 +251,25 @@ public class PluginWindowTest extends WindowTestBase {
     }
 
     @Test
+    public void theTimeLimitInSettingsStopsAPlugin() throws Exception {
+        Preferences p = Preferences.load();
+        p.setPluginTimeoutSeconds(1);
+        p.save();
+        pluginsDir.mkdirs();
+        PluginFiles.folder(pluginsDir, "loop", PluginFiles.files(
+                "plugin.json", PluginFiles.manifest("loop", "Loop", "{\"label\":\"Spin\",\"function\":\"f\"}"),
+                "main.js", "function f(t) { while (true) {} }"));
+        OcelotWindow w = windowWithText("keep me");
+        long start = System.currentTimeMillis();
+        run(w, "Plugins", "Spin");
+        long took = System.currentTimeMillis() - start;
+        assertEquals("keep me", text(w));
+        assertEquals(1, prompts.errors.size());
+        assertTrue(prompts.errors.get(0), prompts.errors.get(0).contains("more than 1 second "));
+        assertTrue("stopped after the 1 second in Settings, not the default 10: " + took, took < 5000);
+    }
+
+    @Test
     public void aPluginThatReturnsTheWrongThingIsReported() throws Exception {
         pluginsDir.mkdirs();
         PluginFiles.folder(pluginsDir, "num", PluginFiles.files(

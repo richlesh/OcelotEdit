@@ -39,6 +39,8 @@ public final class PluginJob {
                 outcome = new Outcome(r, null, false);
             } catch (PluginException e) {
                 outcome = job.cancelled ? new Outcome(null, null, true) : new Outcome(null, e.getMessage(), false);
+            } catch (OutOfMemoryError e) {
+                outcome = new Outcome(null, ScriptRunner.OUT_OF_MEMORY, false);
             } catch (RuntimeException | Error e) {
                 outcome = new Outcome(null, "The plugin failed: " + e, false);
             }

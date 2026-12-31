@@ -1112,10 +1112,17 @@ public class OcelotWindow {
         TextDocument doc = selectedDocument();
         if (doc == null || pluginRunning || !entry.isCommand()) return;
         RSyntaxTextArea area = doc.textArea();
-        String full = area.getText();
-        // What the command is given depends on its mode: the selection or the whole document, the selection or
-        // nothing, whole lines, or the selection or the caret's line. Its result replaces that same part.
-        PluginEdit edit = PluginEdit.plan(entry.mode(), full, area.getSelectionStart(), area.getSelectionEnd(), area.getCaretPosition());
+        String full;
+        PluginEdit edit;
+        try {
+            full = area.getText();
+            // What the command is given depends on its mode: the selection or the whole document, the selection or
+            // nothing, whole lines, or the selection or the caret's line. Its result replaces that same part.
+            edit = PluginEdit.plan(entry.mode(), full, area.getSelectionStart(), area.getSelectionEnd(), area.getCaretPosition());
+        } catch (OutOfMemoryError e) {
+            prompts.error(frame, plugin.manifest().name(), ScriptRunner.OUT_OF_MEMORY);
+            return;
+        }
         String input = edit.input();
         PluginManifest manifest = plugin.manifest();
 
@@ -1129,6 +1136,7 @@ public class OcelotWindow {
                 return;
             }
             Map<String, Object> answers = prompts.askForm(frame, manifest.name(), form);
+            restoreFocusAfterDialog(area);
             if (answers == null) return; // cancelled
             options.putAll(answers);
         }
@@ -1143,8 +1151,9 @@ public class OcelotWindow {
 
         pluginRunning = true;
         String function = entry.function();
+        long timeoutMs = preferences.getPluginTimeoutSeconds() * 1000L;
         pluginJob = PluginJob.start(
-                cancelled -> ScriptRunner.run(plugin.pkg(), manifest, function, input, options, context, cancelled),
+                cancelled -> ScriptRunner.run(plugin.pkg(), manifest, function, input, options, context, cancelled, timeoutMs),
                 outcome -> finishPlugin(manifest.name(), doc, area, full, edit, outcome));
         if (pluginRunning) {
             // A quick plugin finishes before anyone notices. A slow one gets a small window with Cancel.
@@ -1172,6 +1181,19 @@ public class OcelotWindow {
         pluginRunningDialog.setVisible(true);
     }
 
+    /**
+     * After a dialog closes, the window system sometimes leaves the editor window unfocused (no selection,
+     * menus grayed out until the user switches apps). Bring the window back to the front and refocus the editor.
+     */
+    private void restoreFocusAfterDialog(RSyntaxTextArea area) {
+        SwingUtilities.invokeLater(() -> {
+            if (!frame.isDisplayable()) return;
+            frame.toFront();
+            frame.requestFocus();
+            area.requestFocusInWindow();
+        });
+    }
+
     private void finishPlugin(String name, TextDocument doc, RSyntaxTextArea area, String full, PluginEdit edit,
                               PluginJob.Outcome outcome) {
         pluginRunning = false;
@@ -1181,12 +1203,30 @@ public class OcelotWindow {
             pluginRunningDialog.dispose();
             pluginRunningDialog = null;
         }
+        restoreFocusAfterDialog(area);
         if (outcome.cancelled() || !frame.isDisplayable()) return;
         if (outcome.error() != null) {
             prompts.error(frame, name, outcome.error());
             return;
         }
-        String result = outcome.result();
+        try {
+            applyPluginResult(name, doc, area, full, edit, outcome.result());
+        } catch (OutOfMemoryError e) {
+            // Nothing was put in the document, or a part of the change was, and one Undo takes that back
+            prompts.error(frame, name, ScriptRunner.OUT_OF_MEMORY.replace(" Your text was not changed.", "")
+                    + " If the document looks wrong, use Undo.");
+        }
+    }
+
+    /** Memory a change of this size needs: the result in the editor, the text it replaces and the result for Undo, and room to grow. */
+    static boolean enoughMemoryFor(long resultChars, long replacedChars) {
+        Runtime rt = Runtime.getRuntime();
+        long free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+        long needed = 2 * (3 * resultChars + replacedChars);
+        return needed < free;
+    }
+
+    private void applyPluginResult(String name, TextDocument doc, RSyntaxTextArea area, String full, PluginEdit edit, String result) {
         if (result == null) return;
         // The editor keeps line breaks as \n and writes the file's own line ending when it saves
         result = result.replace("\r\n", "\n").replace('\r', '\n');
@@ -1194,6 +1234,13 @@ public class OcelotWindow {
         if (doc.textArea() != area || !area.getText().equals(full)) {
             prompts.error(frame, name, "The document changed while the plugin was running, so its result was not used.");
             return;
+        }
+        if (!enoughMemoryFor(result.length(), edit.to() - edit.from())) {
+            System.gc();
+            if (!enoughMemoryFor(result.length(), edit.to() - edit.from())) {
+                prompts.error(frame, name, ScriptRunner.OUT_OF_MEMORY);
+                return;
+            }
         }
         int line = 0;
         try {

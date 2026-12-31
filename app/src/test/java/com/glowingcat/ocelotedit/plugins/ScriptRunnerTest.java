@@ -137,6 +137,52 @@ public class ScriptRunnerTest {
     }
 
     @Test
+    public void theStopMessageNamesTheLimitThatWasUsed() throws Exception {
+        File dir = PluginFiles.folder(PluginFiles.tempDir(), "p", PluginFiles.files(
+                "plugin.json", PluginFiles.manifest("t", "Test", "{\"label\":\"T\",\"function\":\"f\"}"),
+                "main.js", "function f(t) { while (true) {} }"));
+        PluginPackage pkg = PluginPackage.open(dir);
+        try {
+            ScriptRunner.run(pkg, PluginManifest.parse(pkg.readText("plugin.json")), "f", "x", NONE, NONE, () -> false, 1000);
+            fail();
+        } catch (PluginException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("more than 1 second ") && e.getMessage().contains("Settings"));
+        }
+        assertEquals("2 seconds", ScriptRunner.describeTime(2000));
+        assertEquals("700 ms", ScriptRunner.describeTime(700));
+    }
+
+    @Test
+    public void theResultLimitIs64MOrFourTimesTheInput() {
+        assertEquals(64 * 1024 * 1024, ScriptRunner.maxResultChars(0));
+        assertEquals(64 * 1024 * 1024, ScriptRunner.maxResultChars(16 * 1024 * 1024));
+        assertEquals(360_000_000, ScriptRunner.maxResultChars(90_000_000));
+        assertEquals("never more than a Java string can hold", Integer.MAX_VALUE - 8, ScriptRunner.maxResultChars(1_000_000_000));
+    }
+
+    @Test
+    public void aResultOverTheLimitIsRefusedWithTheNumbers() throws Exception {
+        // 64M + 1 characters from a 1-character input
+        String msg;
+        try {
+            run("function f(t) { return 'x'.repeat(64 * 1024 * 1024 + 1); }", "f", "x", NONE);
+            fail();
+            return;
+        } catch (PluginException e) {
+            msg = e.getMessage();
+        }
+        assertTrue(msg, msg.contains("67,108,865") && msg.contains("67,108,864") && msg.contains("not changed"));
+    }
+
+    @Test
+    public void aBigInputMayGrowPast64M() throws Exception {
+        // 20M characters in, 80M out: over 64M, but within 4 times the input
+        String in = "a".repeat(20 * 1024 * 1024);
+        String out = run("function f(t) { return t + t + t + t; }", "f", in, NONE);
+        assertEquals(80 * 1024 * 1024, out.length());
+    }
+
+    @Test
     public void aScriptCannotCatchTheStop() throws Exception {
         File dir = PluginFiles.folder(PluginFiles.tempDir(), "p", PluginFiles.files(
                 "plugin.json", PluginFiles.manifest("t", "Test", "{\"label\":\"T\",\"function\":\"f\"}"),

@@ -22,11 +22,25 @@ import java.util.function.BooleanSupplier;
  */
 public final class ScriptRunner {
 
-    /** How long a function may run. */
+    /** How long a function may run unless the caller says otherwise (the default of the Settings value). */
     public static final long TIMEOUT_MS = 10_000;
 
-    /** The most text a plugin may return. */
-    public static final int MAX_RESULT_CHARS = 64 * 1024 * 1024;
+    /** A plugin may always return this much text, whatever it was given. */
+    public static final int MIN_RESULT_LIMIT = 64 * 1024 * 1024;
+
+    /** A plugin may return this many times the length of the text it was given, if that is more. */
+    public static final int RESULT_FACTOR = 4;
+
+    /** The longest a Java string can be. */
+    static final int MAX_STRING = Integer.MAX_VALUE - 8;
+
+    /**
+     * The most text a plugin may return when it is given {@code inputLength} characters: 64M characters, or
+     * four times the input if that is more. It stops a script that runs away, not one that does real work.
+     */
+    public static int maxResultChars(int inputLength) {
+        return (int) Math.min(MAX_STRING, Math.max(MIN_RESULT_LIMIT, (long) RESULT_FACTOR * inputLength));
+    }
 
     private ScriptRunner() {}
 
@@ -53,10 +67,12 @@ public final class ScriptRunner {
     private static final class State {
         final BooleanSupplier cancelled;
         final long deadline;
+        final long timeoutMs;
         final String pluginName;
 
         State(BooleanSupplier cancelled, long timeoutMs, String pluginName) {
             this.cancelled = cancelled;
+            this.timeoutMs = timeoutMs;
             this.deadline = System.nanoTime() + timeoutMs * 1_000_000L;
             this.pluginName = pluginName;
         }
@@ -81,7 +97,8 @@ public final class ScriptRunner {
             State s = (State) cx.getThreadLocal("state");
             if (s == null) return;
             if (s.cancelled.getAsBoolean()) throw new Stop("Cancelled");
-            if (System.nanoTime() > s.deadline) throw new Stop("The plugin ran for more than " + TIMEOUT_MS / 1000 + " seconds and was stopped.");
+            if (System.nanoTime() > s.deadline) throw new Stop("The plugin ran for more than " + describeTime(s.timeoutMs) + " and was stopped."
+                    + " The time limit is in Settings.");
         }
     };
 
@@ -97,9 +114,10 @@ public final class ScriptRunner {
         return run(pkg, manifest, function, text, options, context, cancelled, TIMEOUT_MS);
     }
 
-    static String run(PluginPackage pkg, PluginManifest manifest, String function, String text,
-                      Map<String, Object> options, Map<String, Object> context,
-                      BooleanSupplier cancelled, long timeoutMs) throws PluginException {
+    /** As {@link #run(PluginPackage, PluginManifest, String, String, Map, Map, BooleanSupplier)}, stopping it after {@code timeoutMs}. */
+    public static String run(PluginPackage pkg, PluginManifest manifest, String function, String text,
+                             Map<String, Object> options, Map<String, Object> context,
+                             BooleanSupplier cancelled, long timeoutMs) throws PluginException {
         String source = pkg.readText(manifest.script());
         State state = new State(cancelled, timeoutMs, manifest.name());
         try {
@@ -114,7 +132,7 @@ public final class ScriptRunner {
                 }
                 Object result = fn.call(cx, scope, scope, new Object[]{text, toJs(cx, scope, options), toJs(cx, scope, context)});
                 try {
-                    return asText(result);
+                    return asText(result, maxResultChars(text.length()));
                 } catch (PluginException e) {
                     throw new Failure(e);
                 }
@@ -128,17 +146,30 @@ public final class ScriptRunner {
         } catch (StackOverflowError e) {
             throw new PluginException("The plugin used too much stack. Does a function call itself without end?");
         } catch (OutOfMemoryError e) {
-            throw new PluginException("The plugin ran out of memory.");
+            throw new PluginException(OUT_OF_MEMORY);
         } catch (RuntimeException e) {
             throw new PluginException("The plugin failed: " + e, e);
         }
     }
 
-    private static String asText(Object result) throws PluginException {
+    /** The message for a run that ran out of memory. */
+    public static final String OUT_OF_MEMORY = "There was not enough memory to run the plugin on this much text. Your text was not changed.";
+
+    static String describeTime(long ms) {
+        if (ms % 1000 != 0 || ms < 1000) return ms + " ms";
+        long s = ms / 1000;
+        return s == 1 ? "1 second" : s + " seconds";
+    }
+
+    private static String asText(Object result, int limit) throws PluginException {
         if (result == null || Undefined.isUndefined(result)) return null;
         if (result instanceof CharSequence || (result instanceof Scriptable o && "String".equals(o.getClassName()))) {
             String s = Context.toString(result);
-            if (s.length() > MAX_RESULT_CHARS) throw new PluginException("The plugin returned more text than OcelotEdit can hold.");
+            if (s.length() > limit) {
+                throw new PluginException(String.format(java.util.Locale.ROOT,
+                        "The plugin returned %,d characters. The most it may return is %,d (64M characters, or %d times the text it was given if that is more), so your text was not changed.",
+                        s.length(), limit, RESULT_FACTOR));
+            }
             return s;
         }
         throw new PluginException("The function must return text (or nothing), but it returned " + org.mozilla.javascript.ScriptRuntime.typeof(result) + ".");

@@ -251,7 +251,7 @@ The **Plugins** menu sits between **Search** and **View**. **Manage Plugins...**
 - If the command needs more information, a dialog asks for it first. **Cancel** leaves your text alone.
 - The result replaces the text as **one change**, so a single **Undo** takes it back. If the plugin returns the text unchanged, nothing happens and the file is not marked as changed.
 - Commands work in the text editor. They are dimmed in the hex editor and when no file is open.
-- A command that takes more than half a second shows a small **Running** window with a **Cancel** button. A command that runs for more than 10 seconds is stopped.
+- A command that takes more than half a second shows a small **Running** window with a **Cancel** button. A command that runs longer than the **Plugin time limit** in [Settings](#settings) (10 seconds unless you change it) is stopped, and your text is not changed.
 - If a plugin fails, a message says what went wrong and, for an error in the script, the file and line. Your text is not changed.
 
 ### Manage Plugins
@@ -313,7 +313,7 @@ The easiest way to get them is **Manage Plugins > Get Plugins...**. They are als
 
 ### Plugin Safety
 
-A plugin is a program, and it can change your text, so install plugins only from people you trust. OcelotEdit limits what a plugin can do. It runs in a sandbox with **no access to your files, the network, or other programs**. It can see only the text it is given and the answers from its dialog. When a dialog has a field for a file or folder, the plugin sees **that file or folder, and nothing else**: the one you pick in the file chooser. It cannot open any other file. A plugin is stopped after 10 seconds or when you press **Cancel**. The only thing a plugin can change is the text it is asked to work on, and you can always **Undo**.
+A plugin is a program, and it can change your text, so install plugins only from people you trust. OcelotEdit limits what a plugin can do. It runs in a sandbox with **no access to your files, the network, or other programs**. It can see only the text it is given and the answers from its dialog. When a dialog has a field for a file or folder, the plugin sees **that file or folder, and nothing else**: the one you pick in the file chooser. It cannot open any other file. A plugin is stopped when it runs longer than the time limit in Settings (10 seconds unless you change it) or when you press **Cancel**. The only thing a plugin can change is the text it is asked to work on, and you can always **Undo**.
 
 A plugin could still use a lot of memory. If OcelotEdit seems stuck, press **Cancel** in the **Running** window.
 
@@ -341,6 +341,7 @@ Open **Settings...** (on macOS, the **OcelotEdit** menu; on Windows and Linux, t
 | Show hex digits in capitals | `DE AD` or `de ad` in the hex editor |
 | Ghostscript | Where Ghostscript is. Leave blank to look in the usual places |
 | Plugins repo URL | Where **Get Plugins** looks for plugins. The default is `https://github.com/richlesh/OcelotEdit/releases/latest`. Leave it as it is unless you publish your own plugins. See [Getting Plugins](#getting-plugins). |
+| Time limit (seconds) | How long a plugin command may run before it is stopped, from 1 to 3600. The default is 10. Raise it if a command on a very large document is stopped before it finishes. |
 | Theme | Light or dark |
 | Button highlight | The color of toggled toolbar buttons |
 
@@ -663,9 +664,10 @@ There is **no** browser or Node.js environment: no `window`, `document`, `requir
 
 | Limit | Value |
 |-------|-------|
-| Running time of a function | 10 seconds. The script is stopped, and it cannot catch the stop. The user can also press **Cancel**. |
+| Running time of a function | The **Time limit** in Settings, 10 seconds unless the user changes it (1 to 3600). The script is stopped, and it cannot catch the stop. The user can also press **Cancel**. |
 | Size of a plugin file | 1 MB each (`plugin.json`, the script, and each dialog) |
-| Text the function may return | 64 million characters |
+| Text the function may return | 64M characters (67,108,864), or 4 times the length of the text it was given if that is more |
+| Memory | If a run, or putting its result in the document, would need more memory than OcelotEdit has, the command stops with a message and the text is not changed. |
 | Menu lines in a plugin | 200 |
 | Text read from a file by a path field | 1 MB, UTF-8 |
 | Items listed from a folder by a path field | 1,000 |
