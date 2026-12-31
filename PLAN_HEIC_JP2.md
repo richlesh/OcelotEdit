@@ -33,13 +33,13 @@ Ghostscript path comes via `Preferences.ghostscriptPath` -> `OcelotWindow` -> `P
 - Output PNG must be read by ImageLoader; ImageLoader's own reader found PNG so no recursion.
 
 ## Tasks
-- [ ] Plan committed
-- [ ] ExternalImageDecoder (sniff, find, convert, timeout, hints)
-- [ ] ImageLoader hook; FileKind extensions + magic
-- [ ] Preferences + PreferencesDialog + OcelotWindow plumbing
-- [ ] Fixtures + tests
-- [ ] README, UserGuide
-- [ ] `mvn -q -o clean package` green; report count
+- [x] Plan committed
+- [x] ExternalImageDecoder (sniff, find, convert, timeout, hints)
+- [x] ImageLoader hook; FileKind extensions + magic
+- [x] Preferences + PreferencesDialog + OcelotWindow plumbing
+- [x] Fixtures + tests
+- [x] README, UserGuide
+- [x] `mvn -q -o clean package` green; report count
 
 ## Verification
 Unit tests; manual run of converters on generated fixtures (HEIC with rotation EXIF via heif-enc/magick; JP2 via opj_compress).
@@ -51,3 +51,11 @@ sips AVIF support unknown; heif-convert rotation behaviour; ImageMagick without 
 Worktree: $KIROCREW_SCRATCH/oe-heic (/Users/rich/.kiro/crew/scratch/8c91e018/oe-heic), branch Feature_HEIC_JP2 off 1.3.0.
 Setup: `git submodule update --init`; copy gitignored app/src/main/java/com/glowingcat/ocelotedit/License.java from main checkout.
 Build: `mvn -q -o clean package`.
+
+## Results
+- Full `mvn -q -o clean package` green: 591 tests, 0 failures, 0 skipped (15 in ExternalImageDecoderTest).
+- Findings: `sips` decodes HEIC, AVIF and JP2/J2K here but does NOT apply HEIF irot/imir (checked against an iPhone sample: 180 degrees off), so
+  the decoder parses irot/imir of the primary item and rotates sips output itself. ImageMagick, heif-convert already apply it (no double rotation;
+  verified, `-auto-orient` is a no-op after libheif). Homebrew ImageMagick here has no JP2 delegate: it fails and the next tool is tried.
+- Unknown converter file names are called like ImageMagick. Converter path in Settings = one field ("Image converter").
+- Untested: Windows, Linux, MacPorts paths, very large HEIC (grid tiles) via sips, animated/multi-image HEIC (heif-convert picks out*.png first).
