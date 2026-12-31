@@ -54,6 +54,7 @@ public class OcelotWindow {
 
     private final JFrame frame;
     private Preferences preferences;
+    private final LspSupport lsp = new LspSupport(lspHooks());
 
     private final DefaultListModel<OpenFile> files = new DefaultListModel<>();
     private final JList<OpenFile> fileList = new JList<>(files);
@@ -326,6 +327,7 @@ public class OcelotWindow {
             }
         });
         acceptFileDrops(doc.textArea());
+        lsp.attach(entry);
         String card = "doc" + System.identityHashCode(entry);
         editorHost.add(doc.component(), card);
         cards.put(entry, card);
@@ -371,6 +373,7 @@ public class OcelotWindow {
     private void disposeContent(OpenFile f) {
         cards.remove(f);
         previewVersions.remove(f);
+        lsp.detach(f);
         if (f.document() != null) {
             editorHost.remove(f.document().component());
             f.setDocument(null);
@@ -580,6 +583,7 @@ public class OcelotWindow {
 
     private boolean write(OpenFile f, File target) {
         TextDocument doc = f.document();
+        lsp.beforeSave(f);
         String text = doc.text();
         if (!FileText.canEncode(text, doc.encoding().charset()) && !prompts.confirmLossy(frame, doc.encoding().label())) {
             return false;
@@ -602,6 +606,7 @@ public class OcelotWindow {
         }
         doc.setLastModifiedOnDisk(target.lastModified());
         f.setDirty(false);
+        lsp.afterSave(f, newName);
         fileList.repaint();
         showSelectedChrome();
         return true;
@@ -745,6 +750,7 @@ public class OcelotWindow {
         TextDocument doc = selectedDocument();
         if (doc == null) {
             statusBar.clear();
+            statusBar.setLsp("");
             return;
         }
         OpenFile f = selectedFile();
@@ -753,6 +759,7 @@ public class OcelotWindow {
         statusBar.setEncoding(doc.encoding());
         statusBar.setLineEnding(doc.lineEnding());
         statusBar.setSaved(f.isUntitled() || !f.file().exists() ? null : doc.lastModifiedOnDisk());
+        statusBar.setLsp(lsp.statusText(f));
         updatePosition();
         updateCounts();
     }
@@ -779,6 +786,7 @@ public class OcelotWindow {
         TextDocument doc = selectedDocument();
         if (doc == null || style.equals(doc.syntax())) return;
         doc.setSyntax(style);
+        lsp.reattach(selectedFile());
         updateStatusBar();
     }
 
@@ -1493,6 +1501,8 @@ public class OcelotWindow {
         view.add(item("Toggle Dark Mode", null, e -> toggleDarkMode()));
         menuBar.add(view);
 
+        menuBar.add(lsp.createMenu(this::selectedFile));
+
         JMenu window = new JMenu("Window");
         window.addMenuListener(menuListener(() -> populateWindowMenu(window, mask)));
         menuBar.add(window);
@@ -2031,6 +2041,57 @@ public class OcelotWindow {
             w.preferences = Preferences.load();
         }
         for (OcelotWindow w : new ArrayList<>(openInstances)) w.applyPreferences();
+        for (OcelotWindow w : new ArrayList<>(openInstances)) w.lspSettingsChanged();
+    }
+
+    // =========================================================================
+    // Language servers
+    // =========================================================================
+
+    /** Starts or stops language servers for every open text document after a settings change. */
+    void lspSettingsChanged() {
+        lsp.reattachAll(openFiles());
+        updateStatusBar();
+    }
+
+    /** The binding of a file's text editor, or null. For tests. */
+    com.glowingcat.lsp.swing.RstaLspBinding lspBinding(OpenFile f) { return lsp.binding(f); }
+
+    void showLanguageServers() { lsp.openSettings(); }
+
+    private LspSupport.WindowHooks lspHooks() {
+        return new LspSupport.WindowHooks() {
+            @Override public void openLocation(File file, int line, int character) {
+                if (!openFile(file)) return;
+                File canonical = OpenFile.resolve(file);
+                for (OcelotWindow w : openInstances) {
+                    int i = w.indexOf(canonical);
+                    if (i < 0) continue;
+                    OpenFile f = w.files.get(i);
+                    w.fileList.setSelectedValue(f, true);
+                    if (f.document() != null) {
+                        RSyntaxTextArea area = f.document().textArea();
+                        area.setCaretPosition(LspSupport.offsetOf(area.getText(), line, character));
+                        area.requestFocusInWindow();
+                    }
+                    w.frame.toFront();
+                    return;
+                }
+            }
+            @Override public RSyntaxTextArea openEditor(File file) {
+                File canonical = OpenFile.resolve(file);
+                for (OcelotWindow w : openInstances) {
+                    int i = w.indexOf(canonical);
+                    if (i >= 0 && w.files.get(i).document() != null) return w.files.get(i).document().textArea();
+                }
+                return null;
+            }
+            @Override public void lspStatusChanged(OpenFile entry) {
+                if (entry == selectedFile() && entry.document() != null) statusBar.setLsp(lsp.statusText(entry));
+            }
+            @Override public Preferences preferences() { return preferences; }
+            @Override public java.awt.Window frame() { return frame; }
+        };
     }
 
     /** Applies the theme, fonts and tab settings to this window and all its documents. */

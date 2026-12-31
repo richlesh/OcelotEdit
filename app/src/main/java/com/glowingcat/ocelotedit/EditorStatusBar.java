@@ -52,6 +52,7 @@ public class EditorStatusBar extends JPanel {
     private final JButton lineEndingButton = new JButton();
     private final JLabel counts = new JLabel();
     private final JLabel saved = new JLabel();
+    private final JLabel lsp = new JLabel();
     private final DocumentIcon icon = new DocumentIcon();
     private final java.util.List<JComponent> separators = new java.util.ArrayList<>();
 
@@ -101,6 +102,8 @@ public class EditorStatusBar extends JPanel {
         add(counts);
         add(separator());
         add(saved);
+        add(lsp);
+        lsp.setToolTipText("Language server for this file");
         clear();
     }
 
@@ -120,6 +123,13 @@ public class EditorStatusBar extends JPanel {
     String countsText() { return counts.getText(); }
     String savedText() { return saved.getText(); }
     boolean syntaxButtonEnabled() { return syntaxButton.isEnabled(); }
+
+    String lspText() { return lsp.getText(); }
+
+    /** Language-server status (server name and problem counts, or a hint); blank hides it. */
+    void setLsp(String text) {
+        lsp.setText(text == null || text.isBlank() ? "" : "\u2502  " + text);
+    }
 
     void setPosition(int line, int column) {
         position.setText("L: " + line + "  C: " + column);
