@@ -246,7 +246,17 @@ public class HexEditingTest extends WindowTestBase {
         File g = binary();
         OcelotWindow w2 = windowWith(g);
         onEdt(() -> { w2.frame().dispose(); return null; });
-        Files.delete(g.toPath());
+        // The window reports that it closed a moment later, and that is when it lets go of its files
+        long end = System.currentTimeMillis() + 5000;
+        while (true) {
+            try {
+                Files.delete(g.toPath());
+                break;
+            } catch (java.nio.file.FileSystemException e) {
+                if (System.currentTimeMillis() > end) throw e;
+                Thread.sleep(50);
+            }
+        }
     }
 
     @Test
