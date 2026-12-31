@@ -11,7 +11,7 @@
 ;   OcelotEdit-Setup.exe /VERYSILENT /CURRENTUSER    (current user, no elevation)
 ;
 ; Build (from repo root, after jpackage --type app-image created .\OcelotEdit):
-;   ISCC /DAppVersion=1.0.0 /DArch=x64 packaging\windows\ocelotedit.iss
+;   ISCC /DAppVersion=1.1.0 /DArch=x64 packaging\windows\ocelotedit.iss
 ;   (Arch is "x64" or "arm64"). Output: OcelotEdit-Setup-<ver>-<arch>.exe in the repo root.
 
 #ifndef AppVersion

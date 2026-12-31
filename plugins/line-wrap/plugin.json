@@ -1,0 +1,15 @@
+{
+  "id": "com.glowingcat.line-wrap",
+  "name": "Line Wrap",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Wraps long lines at a column you choose, or joins the lines of each paragraph back into one. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Line Wrap",
+    "items": [
+      { "label": "Wrap...", "function": "wrap", "dialog": "dialogs/wrap.json" },
+      { "label": "Unwrap", "function": "unwrap" }
+    ]
+  }
+}

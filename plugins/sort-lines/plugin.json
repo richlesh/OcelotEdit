@@ -1,0 +1,13 @@
+{
+  "id": "com.glowingcat.sort-lines",
+  "name": "Sort Lines",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Sorts the lines of the selection, or of the whole document if nothing is selected. Choose ascending or descending order, numeric order, whether leading whitespace counts, and whether upper and lower case differ.",
+  "script": "main.js",
+  "menu": {
+    "label": "Sort Lines...",
+    "function": "sortLines",
+    "dialog": "dialogs/sort.json"
+  }
+}

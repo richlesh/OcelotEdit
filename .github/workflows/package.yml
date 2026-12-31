@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. 1.0.0)'
+        description: 'Release version tag (e.g. 1.1.0)'
         required: true
 
 permissions:
@@ -174,7 +174,6 @@ jobs:
               --add-modules ALL-MODULE-PATH \
               --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
               --java-options "$JAVA_OPTS -Dawt.useSystemAAFontSettings=on" \
-              --file-associations packaging/associations/txt.properties \
               --type app-image
 
             # Remove native sound libraries to eliminate libasound2 dependency

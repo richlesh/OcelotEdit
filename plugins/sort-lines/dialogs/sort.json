@@ -1,0 +1,32 @@
+{
+  "title": "Sort Lines",
+  "fields": [
+    {
+      "id": "order",
+      "label": "Order",
+      "type": "choice",
+      "options": ["Ascending", "Descending"],
+      "default": "Ascending"
+    },
+    {
+      "id": "numeric",
+      "label": "Numeric (sort by the number at the start of each line)",
+      "type": "checkbox",
+      "default": false,
+      "help": "Lines that start with a number come first, in order of that number. Other lines follow, in text order."
+    },
+    {
+      "id": "ignoreLeadingWhitespace",
+      "label": "Ignore leading whitespace",
+      "type": "checkbox",
+      "default": false
+    },
+    {
+      "id": "caseSensitive",
+      "label": "Case sensitive",
+      "type": "checkbox",
+      "default": false,
+      "help": "When on, all capital letters sort before all small letters."
+    }
+  ]
+}

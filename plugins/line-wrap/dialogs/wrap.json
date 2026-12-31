@@ -1,0 +1,18 @@
+{
+  "title": "Wrap Lines",
+  "fields": [
+    {
+      "type": "label",
+      "label": "Lines longer than this are broken at spaces. A word longer than the limit stays whole."
+    },
+    {
+      "id": "width",
+      "label": "Wrap at column",
+      "type": "number",
+      "integer": true,
+      "default": 80,
+      "min": 10,
+      "max": 500
+    }
+  ]
+}

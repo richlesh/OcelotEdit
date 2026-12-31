@@ -1,0 +1,16 @@
+{
+  "id": "com.glowingcat.text-case",
+  "name": "Text Case",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Changes the case of the selection, or of the whole document if nothing is selected: upper case, lower case, or title case.",
+  "script": "main.js",
+  "menu": {
+    "label": "Text Case",
+    "items": [
+      { "label": "Upper Case", "function": "upperCase" },
+      { "label": "Lower Case", "function": "lowerCase" },
+      { "label": "Title Case", "function": "titleCase" }
+    ]
+  }
+}

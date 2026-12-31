@@ -1,6 +1,6 @@
 ![app_icon_256](app/src/main/resources/app_icon_256.png)
 
-# OcelotEdit 1.0.0
+# OcelotEdit 1.1.0
 
 A developer file viewer and editor for macOS, Windows and Linux. It shows source code, JSON, YAML, XML, INI and Java Properties files with syntax highlighting, switches between a text editor and a hex editor, and previews images, SVG, PDF and PostScript beside the editor. Binary files open in the hex editor. There is no AI assistant and no network access except the update check.
 
@@ -30,6 +30,7 @@ A developer file viewer and editor for macOS, Windows and Linux. It shows source
   - **JSON:** numbers keep their spelling (`1.50`, `1E5`, very large integers), key order and repeated keys are kept. JSON with Comments can be checked but not formatted, because formatting would drop the comments.
   - **XML:** well-formedness is checked without reading external files or the network. Formatting is refused when the document has a DOCTYPE (its entities would change) or text beside elements (its spaces would change).
   - YAML, INI and Properties have highlighting only; there is no checker for them.
+- **Plugins:** commands written in JavaScript, in the **Plugins** menu. A command gets the selected text (or the whole document) and returns the text to put in its place, as one undoable change. A plugin can ask for input in a dialog described by a JSON file, and runs in a sandbox with no access to files or the network and a 10 second limit. A plugin is a ZIP file (or, for development, a folder of loose files) in `~/.config/glowingcat/ocelotedit/plugins`. **Plugins > Manage Plugins...** lists, installs and uninstalls them. The `plugins` folder of this repository has three examples (Sort Lines, Text Case, Line Wrap), and the user guide has a Plugin Developer Guide.
 - **Byte Inspector (View menu, hex editor only):** a small window that shows the bytes at the caret as 8, 16, 32 and 64-bit integers (signed and unsigned), floats and binary, in little-endian and big-endian order. It follows the caret.
 
 ## License
@@ -62,4 +63,4 @@ The release workflow writes it from the `LICENSE_SALT` repository secret. `gener
 
 [PLAN.md](PLAN.md) records the design and the order the work was done in.
 
-Run the **Build Native Packages** workflow with a version such as `1.0.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.
+Run the **Build Native Packages** workflow with a version such as `1.1.0` (no `v` prefix). It builds a signed DMG, MSI and Windows installer, and DEB and RPM packages for x64 and Arm64.

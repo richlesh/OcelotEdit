@@ -6,7 +6,7 @@
 
 # OcelotEdit User Guide
 
-**Version 1.0.0**
+**Version 1.1.0**
 
 OcelotEdit is a file viewer and editor for developers, for macOS, Windows, and Linux. It opens source code, JSON, YAML, XML, INI, and Java Properties files with syntax highlighting, and switches any file between a text editor and a hex editor. Files that are not text open in the hex editor. Pictures, SVG drawings, PDF files, and PostScript files are drawn in a preview pane next to the editor, so you can look at a file and change its bytes in one window.
 
@@ -25,12 +25,14 @@ OcelotEdit is a file viewer and editor for developers, for macOS, Windows, and L
 - [Hex Editing](#hex-editing)
 - [The Byte Inspector](#the-byte-inspector)
 - [Preview](#preview)
+- [Plugins](#plugins)
 - [Saving and Reloading](#saving-and-reloading)
 - [Settings](#settings)
 - [Menus](#menus)
 - [File Locations](#file-locations)
 - [Platform Support](#platform-support)
 - [Troubleshooting](#troubleshooting)
+- [Plugin Developer Guide](#plugin-developer-guide)
 - [License Key](#license-key)
 - [License](#license)
 
@@ -218,6 +220,61 @@ Files larger than 100 MB are not previewed, and the pane says so.
 
 ---
 
+## Plugins
+
+Plugins add commands to the **Plugins** menu. A plugin is a small JavaScript program that gets the text you are working on and gives back the text to put in its place: sort lines, change case, wrap lines, clean up a format, and so on. Three plugins are included as examples (see [Example Plugins](#example-plugins)), and you can write your own (see the [Plugin Developer Guide](#plugin-developer-guide)).
+
+### Running a Plugin Command
+
+The **Plugins** menu sits between **Search** and **View**. **Manage Plugins...** is at the top, and the commands of each installed plugin follow it. A plugin with several commands has a submenu.
+
+- A command works on the **selected text**. If nothing is selected, it works on the **whole document**.
+- If the command needs more information, a dialog asks for it first. **Cancel** leaves your text alone.
+- The result replaces the text as **one change**, so a single **Undo** takes it back. If the plugin returns the text unchanged, nothing happens and the file is not marked as changed.
+- Commands work in the text editor. They are dimmed in the hex editor and when no file is open.
+- A command that takes more than half a second shows a small **Running** window with a **Cancel** button. A command that runs for more than 10 seconds is stopped.
+- If a plugin fails, a message says what went wrong and, for an error in the script, the file and line. Your text is not changed.
+
+### Manage Plugins
+
+**Plugins > Manage Plugins...** opens a window with the list of installed plugins and the details of the one you select: its name, version, author, description, and where it is stored.
+
+| Button | What it does |
+|--------|--------------|
+| **Install...** | Choose a plugin **ZIP file**. OcelotEdit checks it and copies it into the plugins folder. If a plugin with the same id is installed, it asks whether to replace it. |
+| **Uninstall** | Deletes the selected plugin's ZIP file, after asking. It is dimmed for a plugin that is a **folder** (see below). |
+| **Reveal in File Manager** | Shows the selected plugin in Finder, File Explorer, or your Linux file manager. |
+| **Open Plugins Folder** | Opens the plugins folder. |
+
+A plugin that cannot be loaded stays in the list, in gray, and its details say why (for example, a mistake in its `plugin.json`).
+
+### Where Plugins Live
+
+Plugins are stored in the plugins folder (see [File Locations](#file-locations)). A plugin there is either:
+
+- a **ZIP file**, which is what **Install...** makes (the file is named after the plugin's id, such as `com.glowingcat.sort-lines.zip`), or
+- a **folder** of loose files, for developing a plugin. Put it directly in the plugins folder. OcelotEdit does not delete folders. Remove one yourself, with **Reveal in File Manager**.
+
+The Plugins menu reads the folder each time it opens, so a plugin you add or change by hand shows up at once.
+
+### Example Plugins
+
+The `plugins` folder of the [OcelotEdit repository](https://github.com/richlesh/OcelotEdit/tree/main/plugins) has three plugins. To use one, copy its folder into your plugins folder, or build ZIP files with `plugins/package.sh` and install them.
+
+| Plugin | Commands |
+|--------|----------|
+| **Sort Lines** | **Sort Lines...** asks for **Ascending** or **Descending** order, **Numeric** order (by the number at the start of each line), whether to **ignore leading whitespace**, and whether the sort is **case sensitive**. Lines that compare equal keep their order. Text is compared by character code, so the result is the same on every computer. |
+| **Text Case** | **Upper Case**, **Lower Case**, and **Title Case** (a capital letter at the start of each word, after a space, hyphen, dash, opening bracket or double quote). |
+| **Line Wrap** | **Wrap...** asks for a column and breaks longer lines at spaces (a word longer than the column stays whole, and continuation lines keep the indentation). **Unwrap** joins the lines of each paragraph into one line. Blank lines separate paragraphs. |
+
+### Plugin Safety
+
+A plugin is a program, and it can change your text, so install plugins only from people you trust. OcelotEdit limits what a plugin can do. It runs in a sandbox with **no access to your files, the network, or other programs**. It can see only the text it is given and the answers from its dialog, and it is stopped after 10 seconds or when you press **Cancel**. The only thing a plugin can change is the text it is asked to work on, and you can always **Undo**.
+
+A plugin could still use a lot of memory. If OcelotEdit seems stuck, press **Cancel** in the **Running** window.
+
+---
+
 ## Saving and Reloading
 
 - **File > Save** (`Cmd/Ctrl+S`) and **Save As...** write the file. A new document asks for a name first.
@@ -253,6 +310,7 @@ On macOS the first menu is **OcelotEdit** (About, Settings, Quit). On Windows an
 | **File** | New, New Window, Open, Open Recent, Close File, Close Window, Save, Save As, Revert to Saved, Reopen with Encoding, Page Setup, Print |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, Convert Tabs to Spaces, Convert Spaces to Tabs, Check JSON or XML, Format JSON or XML |
 | **Search** | Find, Replace, Go to Line, Go to Offset |
+| **Plugins** | Manage Plugins, then the commands of each installed plugin |
 | **View** | Show as Hex, Show as Text, Byte Inspector, Word Wrap, Show Invisible Characters, Show/Hide Preview, Toggle Dark Mode |
 | **Window** | Minimize, Zoom, Previous and Next window, and a list of the windows |
 | **Help** | Online Documentation, Contact Support, Submit a Bug Report, Submit Feature Request, Purchase License Key, License Key, Check for Updates |
@@ -267,7 +325,9 @@ Shortcuts use `Cmd` on macOS and `Ctrl` on Windows and Linux.
 |------|----------|---------|
 | Settings | `~/.config/glowingcat/ocelotedit-settings.json` (Windows: `.config\glowingcat\ocelotedit-settings.json` in your user folder) | Fonts, tab settings, theme, colors, Ghostscript path, the size of the window and its panes, the recent files, and the saved license |
 
-Deleting the settings file resets all settings, including the saved license.
+| Plugins | `~/.config/glowingcat/ocelotedit/plugins/` (Windows: `.config\glowingcat\ocelotedit\plugins` in your user folder) | The ZIP files and folders of your plugins (see [Plugins](#plugins)) |
+
+Deleting the settings file resets all settings, including the saved license. It does not remove your plugins.
 
 ---
 
@@ -304,6 +364,245 @@ The only network access is **Help > Check for Updates...**, which asks GitHub fo
 ### Feature Requests and Bug Reporting
 
 You may report issues and request new features using our [GitHub issue tracker](https://github.com/richlesh/OcelotEdit/issues).
+
+---
+
+## Plugin Developer Guide
+
+This chapter is for people who want to write a plugin. You need a text editor and a little JavaScript. A plugin has a definition file (`plugin.json`), a script (`main.js`), and, if it asks for input, one dialog file for each dialog.
+
+### A First Plugin
+
+Make a folder named `shout` in the plugins folder and put two files in it.
+
+`plugin.json`:
+
+```json
+{
+  "id": "com.example.shout",
+  "name": "Shout",
+  "version": "1.0.0",
+  "script": "main.js",
+  "menu": { "label": "Shout", "function": "shout" }
+}
+```
+
+`main.js`:
+
+```javascript
+function shout(text) {
+  return text.toUpperCase() + "!";
+}
+```
+
+Open **Plugins**: **Shout** is there. Select some text and choose it. To change the script, edit it and choose the command again. There is nothing to restart, because OcelotEdit reads the script each time the command runs.
+
+### The Package
+
+A plugin is a **folder**, or the same files in a **ZIP file**. In a ZIP, `plugin.json` goes at the top level. A ZIP made from a whole folder (the folder itself, with the files inside) also works. The macOS `__MACOSX` folder and `.DS_Store` files are ignored.
+
+```
+plugin.json          the definition (required)
+main.js              the script (any name, set in plugin.json)
+dialogs/sort.json    a dialog (any name, set in plugin.json)
+```
+
+Paths in `plugin.json` are relative to the plugin, use forward slashes, and may not contain `..`. A file larger than 1 MB is refused.
+
+To make a ZIP, zip the files themselves, not the folder around them:
+
+```
+cd shout
+zip -r ../shout.zip .
+```
+
+The repository's `plugins/package.sh` does this for each example plugin and writes the ZIP files to `plugins/dist`.
+
+### plugin.json
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `id` | yes | A unique name for the plugin: letters, digits, dots, dashes and underscores, starting with a letter or digit, up to 100 characters. A reverse domain name such as `com.example.shout` is a good choice. Installing a plugin replaces an installed plugin with the same id. |
+| `name` | yes | The name shown in **Manage Plugins** (up to 100 characters). |
+| `version` | no | Any text, such as `1.2.0`. It is shown in **Manage Plugins** and when a plugin is replaced. |
+| `author` | no | Who wrote it. |
+| `description` | no | A few sentences about what it does. |
+| `script` | yes | The path of the JavaScript file. |
+| `menu` | yes | The plugin's line in the Plugins menu (see below). |
+
+Other keys are ignored, so a plugin written for a newer version can still be loaded.
+
+### The Menu
+
+`menu` is one menu line. A menu line is one of three things:
+
+- A **command**: it has a `label` and a `function`, and optionally a `dialog`.
+- A **submenu**: it has a `label` and a list of `items`, each of which is a menu line.
+- A **separator**: `{ "separator": true }`, allowed only inside `items`.
+
+A line is either a command or a submenu, never both. A plugin with one command uses a command as its `menu`:
+
+```json
+"menu": { "label": "Sort Lines...", "function": "sortLines", "dialog": "dialogs/sort.json" }
+```
+
+A plugin with several commands uses a submenu:
+
+```json
+"menu": {
+  "label": "Text Case",
+  "items": [
+    { "label": "Upper Case", "function": "upperCase" },
+    { "label": "Lower Case", "function": "lowerCase" },
+    { "separator": true },
+    { "label": "Title Case", "function": "titleCase" }
+  ]
+}
+```
+
+| Key | Meaning |
+|-----|---------|
+| `label` | The text of the menu line (up to 60 characters). By custom, a command that asks for input ends with `...`. |
+| `function` | The name of the JavaScript function to call. It must be a plain function name. |
+| `dialog` | Optional. The path of a dialog file. The dialog is shown before the function runs. |
+| `items` | The lines of a submenu. A submenu inside a submenu is allowed, one level deep. |
+
+A plugin may have at most 200 menu lines.
+
+### The Function
+
+```javascript
+function name(text, options, context) {
+  return newText;
+}
+```
+
+| Argument | What it is |
+|----------|-----------|
+| `text` | The selected text, or the whole document if nothing is selected. Line breaks are always `\n`. OcelotEdit converts them back to the file's own line ending when it saves. |
+| `options` | An object with the answers from the command's dialog, by field id (see [Dialogs](#dialogs)). It is an empty object (`{}`) if the command has no dialog. |
+| `context` | An object that describes where the text came from (see below). |
+
+`context` has these properties:
+
+| Property | Value |
+|----------|-------|
+| `selection` | `true` if `text` is the selection, `false` if it is the whole document |
+| `fileName` | The name of the file, such as `notes.json`, or the name of an unsaved document |
+| `syntax` | The syntax of the document as a MIME-style name, such as `text/json`, `text/xml`, `text/java`, or `text/plain` |
+| `lineEnding` | `"LF"`, `"CRLF"`, or `"CR"`, the line ending of the file |
+
+What the function returns:
+
+| Return value | Result |
+|--------------|--------|
+| A string | The text replaces `text`. This can be longer or shorter, or an empty string. |
+| Nothing, `null`, or `undefined` | No change. |
+| Anything else (a number, an object...) | An error: "The function must return text". |
+
+If the function throws an error, or the script has a mistake, OcelotEdit shows the message with the file name and line number, and your text is not changed. You can throw an error on purpose to tell the user something: `throw new Error("This is not valid JSON")`.
+
+Each time a command runs, OcelotEdit starts a **fresh** JavaScript environment, runs your whole script (which defines the functions), then calls the function. Nothing is kept from one run to the next, so keep the code outside functions short.
+
+### Dialogs
+
+A dialog is a JSON file that describes a form. OcelotEdit shows it as a native dialog, with the same look as the rest of the application, with **OK** and **Cancel**. The values go to the function in `options`.
+
+```json
+{
+  "title": "Wrap Lines",
+  "fields": [
+    { "type": "label", "label": "Lines longer than this are broken at spaces." },
+    { "id": "width", "label": "Wrap at column", "type": "number", "integer": true, "default": 80, "min": 10, "max": 500 },
+    { "id": "mode", "label": "Break at", "type": "choice", "options": ["Spaces", "Anywhere"] },
+    { "id": "keepIndent", "label": "Keep the indentation", "type": "checkbox", "default": true }
+  ]
+}
+```
+
+and in the script:
+
+```javascript
+function wrap(text, options) {
+  // options.width is 80, options.mode is "Spaces", options.keepIndent is true
+}
+```
+
+`title` is the title of the dialog (the plugin's name is used if it is missing). `fields` is a list of fields, at most 40.
+
+Every field has a `type`. Fields other than `label` have an `id`, the name the value has in `options`. An `id` has letters, digits, `_` and `$`, does not start with a digit, and is used only once. These keys can be used on every field except a `label`:
+
+| Key | Meaning |
+|-----|---------|
+| `id` | The name of the value in `options` (required) |
+| `label` | The text next to the field (the `id` is used if it is missing) |
+| `help` | A tip, shown when the pointer rests on the field |
+
+The types:
+
+| `type` | Control | Value in `options` | More keys |
+|--------|---------|--------------------|-----------|
+| `text` (the default) | One-line text box | String | `default` (a string), `required` (`true` means it must not be blank) |
+| `textarea` | Several lines | String | `default`, `required`, `rows` (height, 1 to 30, default 5) |
+| `number` | Number box with arrows | Number | `default` (0, or the nearest allowed value, if missing), `min`, `max`, `step` (default 1), `integer` (`true` rounds the value to a whole number) |
+| `checkbox` | Check box (the `label` is its text) | `true` or `false` | `default` (`true` or `false`, default `false`) |
+| `choice` | Pop-up menu | String, one of the options | `options` (a list of strings, required), `default` (one of the options, the first if missing) |
+| `label` | Fixed text, no value | none | `label` (the text) |
+
+A mistake in a dialog file is reported when the plugin is loaded, with the field number, and **Manage Plugins** shows the plugin as one that cannot be used.
+
+### The JavaScript Environment
+
+Scripts run in **Rhino 1.9**, a JavaScript engine for Java. It implements ES5 completely and many features of newer versions of the language, but not all of them. If you use a newer feature and get a syntax error, write it the older way.
+
+Supported:
+
+- `const`, `let`, arrow functions, template literals (`` `text ${value}` ``)
+- Destructuring, default parameters, rest parameters (`...rest`)
+- `for (var x of list)` and `for (let x of list)`, over strings (whole characters), arrays, `Map` and `Set`
+- Spread in array and object literals (`[...a, ...b]`, `{...o}`), generators
+- `**`, `?.` and `??`
+- `Map`, `Set`, `Symbol`, `Promise` (without `async`), and the newer String, Array and Object methods (`repeat`, `padStart`, `replaceAll`, `includes`, `flat`, `Array.from`, `Object.entries`, `Object.fromEntries`...)
+- Regular expressions with named groups and the `u` flag
+- `Array.prototype.sort` is stable
+
+Not supported (a syntax error):
+
+- `class` (use functions and objects)
+- `async` and `await`
+- Spread in a function call (use `fn.apply(null, list)`)
+- `for (const x of list)` (use `let` or `var`)
+- `Intl` (use `toLowerCase`, `toUpperCase`, and `localeCompare`)
+
+There is **no** browser or Node.js environment: no `window`, `document`, `require`, `import`, `fetch`, `setTimeout`, or file access. Scripts cannot see Java classes. `console.log`, `console.info`, `console.warn` and `console.error` write to the standard error stream, which you see if you start OcelotEdit from a terminal.
+
+### Limits
+
+| Limit | Value |
+|-------|-------|
+| Running time of a function | 10 seconds. The script is stopped, and it cannot catch the stop. The user can also press **Cancel**. |
+| Size of a plugin file | 1 MB each (`plugin.json`, the script, and each dialog) |
+| Text the function may return | 64 million characters |
+| Menu lines in a plugin | 200 |
+| Fields in a dialog | 40 |
+
+Memory is not limited, so a script that builds a huge string can make OcelotEdit run out of memory. Test with large text.
+
+### Testing a Plugin
+
+1. Work in a folder in the plugins folder. The Plugins menu is read when it opens, and the script each time a command runs.
+2. **Manage Plugins** shows a plugin that failed to load, with the reason. The usual causes are a mistake in `plugin.json` (the message names the key), a script or dialog file that is missing, and an id that another plugin already has.
+3. Try the command on an empty document, with a selection and without one, and with text that has accents, emoji, and a trailing line break. Use **Undo** to check that one step restores the text.
+4. Make the ZIP and install it with **Manage Plugins > Install...** when it works. Remove the development folder from the plugins folder: a folder and a ZIP with the same id cannot both be installed.
+
+### Tips
+
+- A function that does not change the text can return it or return nothing. Neither marks the file as changed.
+- Do not assume the text is a whole document. The function may get a part of a line.
+- Keep a final line break the way you found it. The Sort Lines plugin takes it off, sorts, and puts it back.
+- Skip the dialog when a command does not need one. A command without a dialog runs with one click.
+- For several related commands, use one plugin with a submenu and one script, like Text Case.
+- Read the three example plugins in the `plugins` folder of the repository. They are complete, and the tests in the repository run them.
 
 ---
 

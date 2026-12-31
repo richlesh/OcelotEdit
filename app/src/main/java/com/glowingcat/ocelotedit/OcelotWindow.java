@@ -8,6 +8,12 @@ import com.glowingcat.ocelotedit.hex.HexOffsets;
 import com.glowingcat.ocelotedit.hex.HexSaver;
 import com.glowingcat.ocelotedit.hex.HexTextEncoding;
 import com.glowingcat.ocelotedit.hex.HexView;
+import com.glowingcat.ocelotedit.plugins.FormSpec;
+import com.glowingcat.ocelotedit.plugins.PluginException;
+import com.glowingcat.ocelotedit.plugins.PluginJob;
+import com.glowingcat.ocelotedit.plugins.PluginManifest;
+import com.glowingcat.ocelotedit.plugins.PluginRegistry;
+import com.glowingcat.ocelotedit.plugins.ScriptRunner;
 import com.glowingcat.ocelotedit.preview.PreviewPanel;
 import com.glowingcat.ocelotedit.preview.Sizes;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
@@ -80,6 +86,12 @@ public class OcelotWindow {
     private ReplaceDialog replaceDialog;
     private HexFindDialog hexFindDialog;
     private ByteInspector inspector;
+    private final PluginRegistry pluginRegistry = new PluginRegistry(PluginRegistry.defaultDir());
+    private ManagePluginsDialog pluginsDialog;
+    private boolean pluginRunning;
+    private PluginJob pluginJob;
+    private javax.swing.Timer pluginTimer;
+    private JDialog pluginRunningDialog;
 
     /** The paper, orientation and margins chosen in Page Setup, shared by all windows. */
     private static java.awt.print.PageFormat pageFormat;
@@ -124,6 +136,10 @@ public class OcelotWindow {
             public void windowClosed(WindowEvent e) {
                 previewTimer.stop();
                 previewPanel.dispose();
+                if (pluginJob != null) pluginJob.cancel();
+                if (pluginTimer != null) pluginTimer.stop();
+                if (pluginRunningDialog != null) pluginRunningDialog.dispose();
+                if (pluginsDialog != null) pluginsDialog.dispose();
                 for (OpenFile f : openFiles()) disposeContent(f);
                 openInstances.remove(OcelotWindow.this);
                 if (openInstances.isEmpty()) {
@@ -1032,6 +1048,173 @@ public class OcelotWindow {
                 + p.getMessage());
     }
 
+    // =========================================================================
+    // Plugins
+    // =========================================================================
+
+    /** Fills the Plugins menu: Manage Plugins at the top, then each plugin's own menu. Done each time the menu opens. */
+    private void populatePluginsMenu(JMenu menu) {
+        menu.removeAll();
+        menu.add(item("Manage Plugins...", null, e -> showManagePlugins()));
+        menu.addSeparator();
+        boolean any = false;
+        boolean canRun = selectedDocument() != null && !pluginRunning;
+        for (PluginRegistry.Plugin p : pluginRegistry.refresh()) {
+            if (!p.isUsable()) continue;
+            addPluginEntry(menu, p, p.manifest().menu(), canRun);
+            any = true;
+        }
+        if (!any) {
+            JMenuItem none = new JMenuItem("No plugins installed");
+            none.setEnabled(false);
+            menu.add(none);
+        }
+    }
+
+    private void addPluginEntry(JMenu menu, PluginRegistry.Plugin plugin, PluginManifest.Entry entry, boolean canRun) {
+        if (entry.separator()) {
+            menu.addSeparator();
+        } else if (entry.isSubmenu()) {
+            JMenu sub = new JMenu(entry.label());
+            for (PluginManifest.Entry child : entry.items()) addPluginEntry(sub, plugin, child, canRun);
+            menu.add(sub);
+        } else {
+            JMenuItem item = item(entry.label(), null, e -> runPlugin(plugin, entry));
+            item.setEnabled(canRun);
+            menu.add(item);
+        }
+    }
+
+    void showManagePlugins() {
+        if (pluginsDialog == null || !pluginsDialog.isDisplayable()) {
+            pluginsDialog = new ManagePluginsDialog(frame, pluginRegistry, () -> { });
+        } else {
+            pluginsDialog.reload();
+        }
+        pluginsDialog.setVisible(true);
+        pluginsDialog.toFront();
+    }
+
+    ManagePluginsDialog pluginsDialog() { return pluginsDialog; }
+
+    PluginRegistry pluginRegistry() { return pluginRegistry; }
+
+    private static String lineEndingName(String lineEnding) {
+        return "\r\n".equals(lineEnding) ? "CRLF" : "\r".equals(lineEnding) ? "CR" : "LF";
+    }
+
+    /**
+     * Runs a plugin command on the selected text, or on the whole document if nothing is selected, and puts
+     * the text it returns in the place of what it was given, as one change that Undo takes back.
+     */
+    void runPlugin(PluginRegistry.Plugin plugin, PluginManifest.Entry entry) {
+        TextDocument doc = selectedDocument();
+        if (doc == null || pluginRunning || !entry.isCommand()) return;
+        RSyntaxTextArea area = doc.textArea();
+        String full = area.getText();
+        int start = area.getSelectionStart();
+        int end = area.getSelectionEnd();
+        boolean selection = end > start;
+        String input = selection ? full.substring(start, end) : full;
+        PluginManifest manifest = plugin.manifest();
+
+        Map<String, Object> options = new java.util.LinkedHashMap<>();
+        if (entry.dialog() != null) {
+            FormSpec form;
+            try {
+                form = FormSpec.parse(plugin.pkg().readText(entry.dialog()));
+            } catch (PluginException e) {
+                prompts.error(frame, manifest.name(), entry.dialog() + ": " + e.getMessage());
+                return;
+            }
+            Map<String, Object> answers = prompts.askForm(frame, manifest.name(), form);
+            if (answers == null) return; // cancelled
+            options.putAll(answers);
+        }
+        OpenFile file = selectedFile();
+        Map<String, Object> context = new java.util.LinkedHashMap<>();
+        context.put("selection", selection);
+        context.put("fileName", file == null ? "" : file.name());
+        context.put("syntax", doc.syntax());
+        context.put("lineEnding", lineEndingName(doc.lineEnding()));
+
+        pluginRunning = true;
+        String function = entry.function();
+        pluginJob = PluginJob.start(
+                cancelled -> ScriptRunner.run(plugin.pkg(), manifest, function, input, options, context, cancelled),
+                outcome -> finishPlugin(manifest.name(), doc, area, full, start, end, selection, input, outcome));
+        if (pluginRunning) {
+            // A quick plugin finishes before anyone notices. A slow one gets a small window with Cancel.
+            pluginTimer = new javax.swing.Timer(500, e -> showPluginRunning(manifest.name()));
+            pluginTimer.setRepeats(false);
+            pluginTimer.start();
+        }
+    }
+
+    private void showPluginRunning(String name) {
+        if (!pluginRunning) return;
+        pluginRunningDialog = new JDialog(frame, name, false);
+        JButton cancel = new JButton("Cancel");
+        cancel.addActionListener(e -> {
+            if (pluginJob != null) pluginJob.cancel();
+            cancel.setEnabled(false);
+        });
+        JPanel panel = new JPanel(new BorderLayout(12, 12));
+        panel.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
+        panel.add(new JLabel("Running " + name + "..."), BorderLayout.CENTER);
+        panel.add(cancel, BorderLayout.EAST);
+        pluginRunningDialog.add(panel);
+        pluginRunningDialog.pack();
+        pluginRunningDialog.setLocationRelativeTo(frame);
+        pluginRunningDialog.setVisible(true);
+    }
+
+    private void finishPlugin(String name, TextDocument doc, RSyntaxTextArea area, String full, int start, int end,
+                              boolean selection, String input, PluginJob.Outcome outcome) {
+        pluginRunning = false;
+        pluginJob = null;
+        if (pluginTimer != null) pluginTimer.stop();
+        if (pluginRunningDialog != null) {
+            pluginRunningDialog.dispose();
+            pluginRunningDialog = null;
+        }
+        if (outcome.cancelled() || !frame.isDisplayable()) return;
+        if (outcome.error() != null) {
+            prompts.error(frame, name, outcome.error());
+            return;
+        }
+        String result = outcome.result();
+        if (result == null || result.equals(input)) return;
+        if (doc.textArea() != area || !area.getText().equals(full)) {
+            prompts.error(frame, name, "The document changed while the plugin was running, so its result was not used.");
+            return;
+        }
+        int line = 0;
+        try {
+            line = area.getLineOfOffset(area.getCaretPosition());
+        } catch (javax.swing.text.BadLocationException e) {
+            // keep the top
+        }
+        int from = selection ? start : 0;
+        int to = selection ? end : full.length();
+        area.beginAtomicEdit();
+        try {
+            area.replaceRange(result, from, to);
+        } finally {
+            area.endAtomicEdit();
+        }
+        if (selection) {
+            area.select(from, from + result.length());
+        } else {
+            try {
+                area.setCaretPosition(area.getLineStartOffset(Math.min(line, area.getLineCount() - 1)));
+            } catch (javax.swing.text.BadLocationException e) {
+                area.setCaretPosition(0);
+            }
+        }
+        area.requestFocusInWindow();
+    }
+
     void showByteInspector() {
         if (selectedHex() == null) return;
         if (inspector == null) inspector = new ByteInspector(frame);
@@ -1226,6 +1409,11 @@ public class OcelotWindow {
         }));
         goToLine.setAccelerator(goTo);
         menuBar.add(search);
+
+        JMenu plugins = new JMenu("Plugins");
+        plugins.addMenuListener(menuListener(() -> populatePluginsMenu(plugins)));
+        populatePluginsMenu(plugins);
+        menuBar.add(plugins);
 
         JMenu view = new JMenu("View");
         JMenuItem showHex = item("Show as Hex", KeyStroke.getKeyStroke(KeyEvent.VK_H, mask | shift), e -> showAsHex(selectedFile()));
@@ -1600,12 +1788,26 @@ public class OcelotWindow {
 
     private static void reveal(OpenFile f) {
         if (f == null || f.isUntitled()) return;
+        revealFile(f.file());
+    }
+
+    /** Shows a file or folder in the file manager. */
+    static void revealFile(File file) {
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE_FILE_DIR)) {
-                Desktop.getDesktop().browseFileDirectory(f.file());
+                Desktop.getDesktop().browseFileDirectory(file);
             } else {
-                Desktop.getDesktop().open(f.file().getParentFile());
+                Desktop.getDesktop().open(file.getParentFile());
             }
+        } catch (Exception ex) {
+            // Nothing useful to do if the file manager cannot be started
+        }
+    }
+
+    /** Opens a folder in the file manager. */
+    static void openFolder(File dir) {
+        try {
+            Desktop.getDesktop().open(dir);
         } catch (Exception ex) {
             // Nothing useful to do if the file manager cannot be started
         }

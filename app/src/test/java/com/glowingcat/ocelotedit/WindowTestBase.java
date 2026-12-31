@@ -41,6 +41,14 @@ public abstract class WindowTestBase {
         String line;
         String offset;
         final Deque<String> passwords = new ArrayDeque<>();
+        /** What the next plugin dialogs return; a null entry means the user cancelled. */
+        final Deque<java.util.Map<String, Object>> forms = new ArrayDeque<>();
+        final List<String> formsAsked = new ArrayList<>();
+        File pluginZip;
+        boolean uninstallPlugin = true;
+        boolean replacePlugin = true;
+        final List<String> uninstallAsked = new ArrayList<>();
+        final List<String> replaceAsked = new ArrayList<>();
         final List<String> passwordAsked = new ArrayList<>();
         boolean lossyDecode = true;
         int lossyDecodeAsked;
@@ -80,6 +88,20 @@ public abstract class WindowTestBase {
         @Override public String askPassword(Component parent, String fileName, boolean wrong) {
             passwordAsked.add(fileName + (wrong ? " (wrong)" : ""));
             return passwords.poll();
+        }
+        @Override
+        public java.util.Map<String, Object> askForm(Component parent, String pluginName, com.glowingcat.ocelotedit.plugins.FormSpec spec) {
+            formsAsked.add(pluginName + ": " + spec.title());
+            return forms.poll();
+        }
+        @Override public File choosePluginZip(Component parent) { return pluginZip; }
+        @Override public boolean confirmUninstallPlugin(Component parent, String pluginName) {
+            uninstallAsked.add(pluginName);
+            return uninstallPlugin;
+        }
+        @Override public boolean confirmReplacePlugin(Component parent, String pluginName, String installedVersion, String newVersion) {
+            replaceAsked.add(pluginName + " " + installedVersion + " -> " + newVersion);
+            return replacePlugin;
         }
         @Override public String askOffset(Component parent, long length) { return offset; }
 

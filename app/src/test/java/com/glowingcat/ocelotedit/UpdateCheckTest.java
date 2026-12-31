@@ -30,6 +30,6 @@ public class UpdateCheckTest {
         assertFalse(UpdateCheck.isNewer("1.5.0", "1.5.0"));
         assertFalse(UpdateCheck.isNewer("1.4.9", "1.5.0"));
         assertFalse(UpdateCheck.isNewer("1.5", "1.5.0"));
-        assertTrue(UpdateCheck.isNewer("1.0.0", "DEVELOPMENT"));
+        assertTrue(UpdateCheck.isNewer("1.1.0", "DEVELOPMENT"));
     }
 }

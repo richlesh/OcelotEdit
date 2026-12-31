@@ -43,6 +43,18 @@ interface Prompts {
     /** Asks for the password of a PDF. Returns null if the user gives up. {@code wrong} is true when the last one was not accepted. */
     String askPassword(Component parent, String fileName, boolean wrong);
 
+    /** Shows a plugin's input dialog. Returns what was entered, by field id, or null if the user cancelled. */
+    java.util.Map<String, Object> askForm(Component parent, String pluginName, com.glowingcat.ocelotedit.plugins.FormSpec spec);
+
+    /** Asks for a plugin ZIP file to install. Returns null if the user cancelled. */
+    File choosePluginZip(Component parent);
+
+    /** Asks before a plugin's ZIP file is deleted. */
+    boolean confirmUninstallPlugin(Component parent, String pluginName);
+
+    /** Asks before a plugin that is installed is replaced by another with the same id. */
+    boolean confirmReplacePlugin(Component parent, String pluginName, String installedVersion, String newVersion);
+
     /** The real dialogs. */
     final class Swing implements Prompts {
         @Override
@@ -127,6 +139,35 @@ interface Prompts {
             dialog.setVisible(true);
             Object v = pane.getValue();
             return v instanceof Integer i && i == JOptionPane.OK_OPTION ? new String(field.getPassword()) : null;
+        }
+
+        @Override
+        public java.util.Map<String, Object> askForm(Component parent, String pluginName, com.glowingcat.ocelotedit.plugins.FormSpec spec) {
+            return com.glowingcat.ocelotedit.plugins.FormDialog.show(parent, pluginName, spec);
+        }
+
+        @Override
+        public File choosePluginZip(Component parent) {
+            Frame owner = parent instanceof Frame f ? f : parent instanceof Window w && w.getOwner() instanceof Frame f ? f : null;
+            FileDialog fd = new FileDialog(owner, "Install Plugin", FileDialog.LOAD);
+            fd.setFilenameFilter((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
+            fd.setFile("*.zip");
+            fd.setVisible(true);
+            return fd.getFile() == null ? null : new File(fd.getDirectory(), fd.getFile());
+        }
+
+        @Override
+        public boolean confirmUninstallPlugin(Component parent, String pluginName) {
+            return JOptionPane.showConfirmDialog(parent, "Remove the plugin \"" + pluginName + "\"?\nIts ZIP file will be deleted from the plugins folder.",
+                    "Uninstall Plugin", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+        }
+
+        @Override
+        public boolean confirmReplacePlugin(Component parent, String pluginName, String installedVersion, String newVersion) {
+            String installed = installedVersion == null || installedVersion.isBlank() ? "" : " " + installedVersion;
+            String replacement = newVersion == null || newVersion.isBlank() ? "" : " (" + newVersion + ")";
+            return JOptionPane.showConfirmDialog(parent, "\"" + pluginName + "\"" + installed + " is already installed.\nReplace it with this one" + replacement + "?",
+                    "Install Plugin", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
         }
 
         @Override
