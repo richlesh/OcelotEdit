@@ -49,7 +49,7 @@ public class OcelotWindowTest extends WindowTestBase {
         assertTrue(w.openFiles().isEmpty());
         assertNull(w.selectedFile());
         assertEquals("OcelotEdit", w.frame().getTitle());
-        assertTrue(w.isPreviewShowing());
+        assertTrue(onEdt(w::isPreviewShowing));
     }
 
     @Test
@@ -149,9 +149,9 @@ public class OcelotWindowTest extends WindowTestBase {
         OcelotWindow w = newWindow();
         onEdt(() -> { find(w, "View", "Show/Hide Preview").doClick(0); return null; });
         assertFalse(w.isPreviewVisible());
-        assertFalse(w.isPreviewShowing());
+        assertFalse(onEdt(w::isPreviewShowing));
         onEdt(() -> { w.setPreviewVisible(true); return null; });
-        assertTrue(w.isPreviewShowing());
+        assertTrue(onEdt(w::isPreviewShowing));
     }
 
     @Test

@@ -1739,7 +1739,8 @@ public class OcelotWindow {
     }
 
     private void showPreviewPane(int width) {
-        rightSplit.setRightComponent(previewPanel);
+        // Setting the same component again would take it out and put it back
+        if (rightSplit.getRightComponent() != previewPanel) rightSplit.setRightComponent(previewPanel);
         // Adding a component queues a layout that would move the divider again, so do it first
         rightSplit.validate();
         rightSplit.setDividerLocation(Math.max(0, rightSplit.getWidth() - width - rightSplit.getDividerSize()));
