@@ -11,6 +11,7 @@ import com.glowingcat.ocelotedit.hex.HexView;
 import com.glowingcat.ocelotedit.plugins.FormSpec;
 import com.glowingcat.ocelotedit.plugins.PluginException;
 import com.glowingcat.ocelotedit.plugins.PluginJob;
+import com.glowingcat.ocelotedit.plugins.PluginEdit;
 import com.glowingcat.ocelotedit.plugins.PluginManifest;
 import com.glowingcat.ocelotedit.plugins.PluginRegistry;
 import com.glowingcat.ocelotedit.plugins.ScriptRunner;
@@ -1112,13 +1113,10 @@ public class OcelotWindow {
         if (doc == null || pluginRunning || !entry.isCommand()) return;
         RSyntaxTextArea area = doc.textArea();
         String full = area.getText();
-        int start = area.getSelectionStart();
-        int end = area.getSelectionEnd();
-        boolean selection = end > start;
-        // An insert command is given the selection, or nothing, and its result goes at the caret or over the selection.
-        // Any other command is given the selection, or the whole document, and its result replaces that.
-        boolean insert = entry.isInsert();
-        String input = selection ? full.substring(start, end) : insert ? "" : full;
+        // What the command is given depends on its mode: the selection or the whole document, the selection or
+        // nothing, whole lines, or the selection or the caret's line. Its result replaces that same part.
+        PluginEdit edit = PluginEdit.plan(entry.mode(), full, area.getSelectionStart(), area.getSelectionEnd(), area.getCaretPosition());
+        String input = edit.input();
         PluginManifest manifest = plugin.manifest();
 
         Map<String, Object> options = new java.util.LinkedHashMap<>();
@@ -1136,7 +1134,7 @@ public class OcelotWindow {
         }
         OpenFile file = selectedFile();
         Map<String, Object> context = new java.util.LinkedHashMap<>();
-        context.put("selection", selection);
+        context.put("selection", edit.selected());
         context.put("fileName", file == null ? "" : file.name());
         context.put("syntax", doc.syntax());
         context.put("lineEnding", lineEndingName(doc.lineEnding()));
@@ -1147,7 +1145,7 @@ public class OcelotWindow {
         String function = entry.function();
         pluginJob = PluginJob.start(
                 cancelled -> ScriptRunner.run(plugin.pkg(), manifest, function, input, options, context, cancelled),
-                outcome -> finishPlugin(manifest.name(), doc, area, full, start, end, selection, insert, input, outcome));
+                outcome -> finishPlugin(manifest.name(), doc, area, full, edit, outcome));
         if (pluginRunning) {
             // A quick plugin finishes before anyone notices. A slow one gets a small window with Cancel.
             pluginTimer = new javax.swing.Timer(500, e -> showPluginRunning(manifest.name()));
@@ -1174,8 +1172,8 @@ public class OcelotWindow {
         pluginRunningDialog.setVisible(true);
     }
 
-    private void finishPlugin(String name, TextDocument doc, RSyntaxTextArea area, String full, int start, int end,
-                              boolean selection, boolean insert, String input, PluginJob.Outcome outcome) {
+    private void finishPlugin(String name, TextDocument doc, RSyntaxTextArea area, String full, PluginEdit edit,
+                              PluginJob.Outcome outcome) {
         pluginRunning = false;
         pluginJob = null;
         if (pluginTimer != null) pluginTimer.stop();
@@ -1192,7 +1190,7 @@ public class OcelotWindow {
         if (result == null) return;
         // The editor keeps line breaks as \n and writes the file's own line ending when it saves
         result = result.replace("\r\n", "\n").replace('\r', '\n');
-        if (result.equals(input)) return;
+        if (result.equals(edit.input())) return;
         if (doc.textArea() != area || !area.getText().equals(full)) {
             prompts.error(frame, name, "The document changed while the plugin was running, so its result was not used.");
             return;
@@ -1203,18 +1201,18 @@ public class OcelotWindow {
         } catch (javax.swing.text.BadLocationException e) {
             // keep the top
         }
-        int from = selection || insert ? start : 0;
-        int to = selection || insert ? end : full.length();
+        int from = edit.from();
         area.beginAtomicEdit();
         try {
-            area.replaceRange(result, from, to);
+            area.replaceRange(result, from, edit.to());
         } finally {
             area.endAtomicEdit();
         }
-        if (insert) {
-            area.setCaretPosition(from + result.length()); // after what was inserted
-        } else if (selection) {
+        boolean wholeDocument = PluginManifest.REPLACE.equals(edit.mode()) && !edit.selected();
+        if (edit.selectsResult()) {
             area.select(from, from + result.length());
+        } else if (!wholeDocument) {
+            area.setCaretPosition(edit.caretAfter(result)); // after an insert, or in the same place of the line
         } else {
             try {
                 area.setCaretPosition(area.getLineStartOffset(Math.min(line, area.getLineCount() - 1)));

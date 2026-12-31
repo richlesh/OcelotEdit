@@ -32,6 +32,10 @@ public final class PluginManifest {
     public static final String REPLACE = "replace";
     /** The command's result is put at the caret, or over the selection. */
     public static final String INSERT = "insert";
+    /** The command works on the whole lines the selection touches, or on the caret's line. */
+    public static final String LINES = "lines";
+    /** The command works on the selection exactly, or on the caret's line if nothing is selected. */
+    public static final String SELECTION = "selection";
 
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
     private static final Pattern FUNCTION = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
@@ -146,12 +150,12 @@ public final class PluginManifest {
         return new Entry(label, null, null, List.copyOf(items), false, mode);
     }
 
-    /** The "mode" of a plugin, submenu or command: "replace" or "insert". It is inherited from the level above when missing. */
+    /** The "mode" of a plugin, submenu or command: "replace", "insert", "lines" or "selection". It is inherited from the level above when missing. */
     private static String mode(JsonObject o, String inherited, String where) throws PluginException {
         if (!o.has("mode") || o.get("mode").isJsonNull()) return inherited;
         String m = string(o, "mode", true, 20, where.equals("plugin.json") ? "plugin.json" : where);
-        if (!m.equals(REPLACE) && !m.equals(INSERT)) {
-            throw new PluginException(where + ": \"mode\" must be \"replace\" or \"insert\", not \"" + m + "\".");
+        if (!m.equals(REPLACE) && !m.equals(INSERT) && !m.equals(LINES) && !m.equals(SELECTION)) {
+            throw new PluginException(where + ": \"mode\" must be \"replace\", \"insert\", \"lines\" or \"selection\", not \"" + m + "\".");
         }
         return m;
     }

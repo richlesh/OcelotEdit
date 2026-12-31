@@ -41,7 +41,7 @@ public class GetPluginsWindowTest extends WindowTestBase {
         useRepo(server.url(LATEST));
         File zips = PluginFiles.tempDir();
         add(zips, "sort-lines", "Sort Lines", "1.0.0");
-        add(zips, "text-case", "Text Case", "1.0.0");
+        add(zips, "text-case", "Text Case", "1.1.0");
         add(zips, "line-wrap", "Line Wrap", "1.0.0");
         publish();
     }
@@ -142,7 +142,7 @@ public class GetPluginsWindowTest extends WindowTestBase {
         onEdt(() -> { get.installSelected(); return null; });
         assertEquals("Installed", onEdt(() -> get.cell(1, 3)));
         assertEquals("one copy, the new one", 1, pluginsDir.list((d, n) -> n.endsWith(".zip")).length);
-        assertTrue(onEdt(() -> w.pluginsDialog().detailText()).contains("1.0.0"));
+        assertTrue(onEdt(() -> w.pluginsDialog().detailText()).contains("1.1.0"));
     }
 
     @Test

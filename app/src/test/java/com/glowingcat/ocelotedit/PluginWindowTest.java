@@ -56,7 +56,7 @@ public class PluginWindowTest extends WindowTestBase {
         return files;
     }
 
-    /** The item at a path in the menu bar, such as ("Plugins", "Text Case", "Upper Case"). */
+    /** The item at a path in the menu bar, such as ("Plugins", "Text Case", "Uppercase"). */
     private static JMenuItem menuItem(OcelotWindow w, String... path) throws Exception {
         return onEdt(() -> {
             JMenuBar bar = w.menuBar();
@@ -131,7 +131,7 @@ public class PluginWindowTest extends WindowTestBase {
         OcelotWindow w = windowWithText("x");
         openMenu(w, "Plugins");
         assertEquals(List.of("Manage Plugins...", "-", "Line Wrap", "Sort Lines...", "Text Case"), labels(w, "Plugins"));
-        assertEquals(List.of("Upper Case", "Lower Case", "Title Case"), labels(w, "Plugins", "Text Case"));
+        assertEquals(List.of("Capitalize lines", "Capitalize sentences", "Title Case", "Lowercase", "Uppercase"), labels(w, "Plugins", "Text Case"));
         assertEquals(List.of("Wrap...", "Unwrap"), labels(w, "Plugins", "Line Wrap"));
         assertTrue(menuItem(w, "Plugins", "Sort Lines...").isEnabled());
     }
@@ -151,16 +151,16 @@ public class PluginWindowTest extends WindowTestBase {
         OcelotWindow w = newWindow();
         openMenu(w, "Plugins");
         assertFalse(menuItem(w, "Plugins", "Sort Lines...").isEnabled());
-        assertFalse(menuItem(w, "Plugins", "Text Case", "Upper Case").isEnabled());
+        assertFalse(menuItem(w, "Plugins", "Text Case", "Uppercase").isEnabled());
         assertTrue(menuItem(w, "Plugins", "Manage Plugins...").isEnabled());
 
         assertTrue(onEdt(() -> w.openFile(file("data.bin", new byte[]{0, 1, 2, 3}))));
         openMenu(w, "Plugins");
-        assertFalse("the hex editor has no text to give", menuItem(w, "Plugins", "Text Case", "Upper Case").isEnabled());
+        assertFalse("the hex editor has no text to give", menuItem(w, "Plugins", "Text Case", "Uppercase").isEnabled());
 
         assertTrue(onEdt(() -> w.openFile(file("b.txt", "text"))));
         openMenu(w, "Plugins");
-        assertTrue(menuItem(w, "Plugins", "Text Case", "Upper Case").isEnabled());
+        assertTrue(menuItem(w, "Plugins", "Text Case", "Uppercase").isEnabled());
     }
 
     // ------------------------------------------------------------ running commands
@@ -170,7 +170,7 @@ public class PluginWindowTest extends WindowTestBase {
         installExamples();
         OcelotWindow w = windowWithText("hello world again");
         onEdt(() -> { w.selectedDocument().textArea().select(6, 11); return null; });
-        run(w, "Plugins", "Text Case", "Upper Case");
+        run(w, "Plugins", "Text Case", "Uppercase");
         assertEquals("hello WORLD again", text(w));
         assertEquals("WORLD", onEdt(() -> w.selectedDocument().textArea().getSelectedText()));
         assertTrue(onEdt(() -> w.selectedFile().isDirty()));
@@ -190,7 +190,7 @@ public class PluginWindowTest extends WindowTestBase {
     public void oneUndoBringsBackTheWholeChange() throws Exception {
         installExamples();
         OcelotWindow w = windowWithText("one\ntwo\nthree");
-        run(w, "Plugins", "Text Case", "Upper Case");
+        run(w, "Plugins", "Text Case", "Uppercase");
         assertEquals("ONE\nTWO\nTHREE", text(w));
         onEdt(() -> { w.selectedDocument().textArea().undoLastAction(); return null; });
         assertEquals("one\ntwo\nthree", text(w));
@@ -222,7 +222,7 @@ public class PluginWindowTest extends WindowTestBase {
     public void aPluginThatChangesNothingDoesNotMarkTheFileChanged() throws Exception {
         installExamples();
         OcelotWindow w = windowWithText("ALREADY UPPER");
-        run(w, "Plugins", "Text Case", "Upper Case");
+        run(w, "Plugins", "Text Case", "Uppercase");
         assertFalse(onEdt(() -> w.selectedFile().isDirty()));
     }
 

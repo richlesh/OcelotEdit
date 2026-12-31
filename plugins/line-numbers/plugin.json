@@ -1,0 +1,22 @@
+{
+  "id": "com.glowingcat.line-numbers",
+  "name": "Line Numbers",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Add puts a number at the start of every line, counting from a number you choose in steps you choose, with any characters you like after it. Remove takes the numbers off again. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Line Numbers",
+    "items": [
+      {
+        "label": "Add...",
+        "function": "addNumbers",
+        "dialog": "dialogs/add.json"
+      },
+      {
+        "label": "Remove",
+        "function": "removeNumbers"
+      }
+    ]
+  }
+}

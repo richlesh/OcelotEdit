@@ -1,0 +1,27 @@
+{
+  "id": "com.glowingcat.whitespace",
+  "name": "Whitespace",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Converts runs of spaces to tabs, or tabs to spaces, with the tab width you choose, and strips the spaces and tabs at the end of lines. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Whitespace",
+    "items": [
+      {
+        "label": "Convert spaces to tabs...",
+        "function": "spacesToTabs",
+        "dialog": "dialogs/spaces-to-tabs.json"
+      },
+      {
+        "label": "Convert tabs to spaces...",
+        "function": "tabsToSpaces",
+        "dialog": "dialogs/tabs-to-spaces.json"
+      },
+      {
+        "label": "Strip trailing whitespace",
+        "function": "stripTrailingWhitespace"
+      }
+    ]
+  }
+}

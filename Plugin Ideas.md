@@ -45,6 +45,7 @@ OcelotEdit Plugins
 ## Line Numbers
 
 - Add...
+  Dialog
  - Starting line number
  - Increment
  - Add chars after
@@ -57,7 +58,7 @@ Dialog
 - [] Ignore trailing whitespace
 - [] Remove blank lines
 
-## Zap Gremlins
+## Zap Gremlins...
 
 Dialog
 Search for: (select many)

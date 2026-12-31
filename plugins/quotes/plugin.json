@@ -1,0 +1,21 @@
+{
+  "id": "com.glowingcat.quotes",
+  "name": "Quotes",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Educate turns straight quotes (\" and ') into typesetter's curly quotes, and apostrophes into the right single quote. Straighten turns all curly quotes back into straight ones. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Quotes",
+    "items": [
+      {
+        "label": "Educate",
+        "function": "educate"
+      },
+      {
+        "label": "Straighten",
+        "function": "straighten"
+      }
+    ]
+  }
+}

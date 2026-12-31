@@ -1,0 +1,13 @@
+{
+  "id": "com.glowingcat.duplicate-lines",
+  "name": "Duplicate Lines",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Removes a line that is the same as the line just before it, so a run of identical lines becomes one. Lines that match but are not next to each other are kept. Can ignore leading or trailing whitespace when comparing, and can remove blank lines first. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Duplicate Lines...",
+    "function": "removeDuplicateLines",
+    "dialog": "dialogs/duplicates.json"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "title": "Convert Spaces to Tabs",
+  "fields": [
+    {
+      "id": "width",
+      "label": "Spaces per tab",
+      "type": "number",
+      "integer": true,
+      "default": 4,
+      "min": 1,
+      "max": 16
+    },
+    {
+      "id": "leadingOnly",
+      "label": "Indentation only (spaces at the start of a line)",
+      "type": "checkbox",
+      "default": true,
+      "help": "When off, every run of two or more spaces that reaches a tab stop is converted, wherever it is in the line."
+    }
+  ]
+}

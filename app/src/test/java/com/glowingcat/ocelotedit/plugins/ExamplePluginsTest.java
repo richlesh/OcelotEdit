@@ -79,7 +79,7 @@ public class ExamplePluginsTest {
 
         PluginManifest textCase = plugin("com.glowingcat.text-case", true).manifest();
         assertEquals("Text Case", textCase.menu().label());
-        assertEquals(List.of("Upper Case", "Lower Case", "Title Case"), textCase.menu().items().stream().map(PluginManifest.Entry::label).toList());
+        assertEquals(List.of("Capitalize lines", "Capitalize sentences", "Title Case", "Lowercase", "Uppercase"), textCase.menu().items().stream().map(PluginManifest.Entry::label).toList());
 
         PluginRegistry.Plugin wrapPlugin = plugin("com.glowingcat.line-wrap", true);
         PluginManifest wrapManifest = wrapPlugin.manifest();
@@ -151,6 +151,8 @@ public class ExamplePluginsTest {
             assertEquals("Hello World, It's A Don't-Stop (Test) \"Quoted\" Caf\u00e9\nNext Line",
                     run(id, zip, "titleCase", "hello WORLD, it's a don't-stop (test) \"quoted\" caf\u00e9\nnext line", Map.of()));
             assertEquals("", run(id, zip, "titleCase", "", Map.of()));
+            assertEquals("Hello there\n  Second line\n\nThird", run(id, zip, "capitalizeLines", "hello there\n  second line\n\nthird", Map.of()));
+            assertEquals("Hello there. How are you? Fine! Ok.", run(id, zip, "capitalizeSentences", "hello there. how are you? fine! ok.", Map.of()));
             assertEquals("Emoji \uD83D\uDE00 And \uD801\uDC00", run(id, zip, "titleCase", "emoji \uD83D\uDE00 and \uD801\uDC00", Map.of()));
         }
     }

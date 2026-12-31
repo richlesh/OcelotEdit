@@ -1,0 +1,54 @@
+{
+  "title": "Zap Gremlins",
+  "fields": [
+    {
+      "type": "label",
+      "label": "Search for:"
+    },
+    {
+      "id": "nonAscii",
+      "label": "Non-ASCII characters",
+      "type": "checkbox",
+      "default": false,
+      "help": "Every character that is not in the basic ASCII set: accented letters, curly quotes, dashes, emoji, non-breaking spaces..."
+    },
+    {
+      "id": "control",
+      "label": "Control characters",
+      "type": "checkbox",
+      "default": true,
+      "help": "The invisible control codes, except the tab and the line breaks."
+    },
+    {
+      "id": "nul",
+      "label": "Null characters",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "type": "label",
+      "label": "And then:"
+    },
+    {
+      "id": "action",
+      "label": "",
+      "type": "choice",
+      "style": "radio",
+      "default": "Delete",
+      "options": [
+        "Delete",
+        "Replace with ASCII equivalent",
+        "Replace with character(s)",
+        "Replace with HTML hex entity",
+        "Replace with HTML named entity"
+      ]
+    },
+    {
+      "id": "characters",
+      "label": "Character(s) to use",
+      "type": "text",
+      "default": "",
+      "help": "Used by \"Replace with character(s)\": each character that is found is replaced by these."
+    }
+  ]
+}

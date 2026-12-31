@@ -1,0 +1,23 @@
+{
+  "id": "com.glowingcat.comments",
+  "name": "Comments",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Comments out the selected lines, or takes the comment marks off them again, in the style of the file's language: // for Java, # for Python and shell scripts, <!-- --> for HTML, and so on. Un/Comment block wraps the selection in the language's block comment marks, or removes them.",
+  "script": "main.js",
+  "menu": {
+    "label": "Comments",
+    "items": [
+      {
+        "label": "Un/Comment lines",
+        "function": "toggleLines",
+        "mode": "lines"
+      },
+      {
+        "label": "Un/Comment block",
+        "function": "toggleBlock",
+        "mode": "selection"
+      }
+    ]
+  }
+}

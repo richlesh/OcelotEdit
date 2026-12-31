@@ -1,0 +1,30 @@
+{
+  "title": "Add Line Numbers",
+  "fields": [
+    {
+      "id": "start",
+      "label": "Starting line number",
+      "type": "number",
+      "integer": true,
+      "default": 1,
+      "min": -1000000000,
+      "max": 1000000000
+    },
+    {
+      "id": "increment",
+      "label": "Increment",
+      "type": "number",
+      "integer": true,
+      "default": 1,
+      "min": -1000000,
+      "max": 1000000
+    },
+    {
+      "id": "after",
+      "label": "Add chars after",
+      "type": "text",
+      "default": ". ",
+      "help": "What goes between the number and the line, such as \". \", \": \", \") \" or \" | \". Type \\t for a tab."
+    }
+  ]
+}

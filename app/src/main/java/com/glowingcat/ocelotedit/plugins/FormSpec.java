@@ -25,10 +25,11 @@ public final class FormSpec {
      * (null for a label). {@code defaultValue} is a String, Double, Boolean or, for a choice, one of the options.
      * A path field (a file or folder the user picks) has {@code choose} ("file", "folder" or "any") and
      * {@code read} ("none", "text" or "listing"): what the plugin is given about the item the user picked.
+     * A choice has a {@code style}: "popup" (a pop-up menu, the default) or "radio" (a list of radio buttons).
      */
     public record Field(Type type, String id, String label, String help, Object defaultValue, List<String> options,
                         double min, double max, double step, boolean integer, boolean required, int rows,
-                        String choose, String read) { }
+                        String choose, String read, String style) { }
 
     static final int MAX_FIELDS = 40;
     private static final Pattern ID = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
@@ -87,7 +88,7 @@ public final class FormSpec {
         String label = text(o, "label", false, 500, where);
         if (type == Type.LABEL) {
             if (label.isEmpty()) throw new PluginException(where + ": a label field needs \"label\" text.");
-            return new Field(type, null, label, "", null, List.of(), 0, 0, 1, false, false, 0, "", "");
+            return new Field(type, null, label, "", null, List.of(), 0, 0, 1, false, false, 0, "", "", "");
         }
         String id = text(o, "id", true, 60, where);
         if (!ID.matcher(id).matches()) {
@@ -100,11 +101,11 @@ public final class FormSpec {
             case TEXT, TEXTAREA -> {
                 String def = o.has("default") ? text(o, "default", false, 100_000, where) : "";
                 int rows = type == Type.TEXTAREA && o.has("rows") ? (int) number(o, "rows", where, 5, 1, 30) : 5;
-                return new Field(type, id, label, help, def, List.of(), 0, 0, 1, false, required, rows, "", "");
+                return new Field(type, id, label, help, def, List.of(), 0, 0, 1, false, required, rows, "", "", "");
             }
             case CHECKBOX -> {
                 boolean def = o.has("default") && o.get("default").isJsonPrimitive() && o.get("default").getAsBoolean();
-                return new Field(type, id, label, help, def, List.of(), 0, 0, 1, false, false, 0, "", "");
+                return new Field(type, id, label, help, def, List.of(), 0, 0, 1, false, false, 0, "", "", "");
             }
             case PATH -> {
                 String choose = o.has("choose") ? text(o, "choose", false, 10, where).toLowerCase(java.util.Locale.ROOT) : "file";
@@ -115,7 +116,7 @@ public final class FormSpec {
                 if (!read.equals("none") && !read.equals("text") && !read.equals("listing")) {
                     throw new PluginException(where + " (" + id + "): \"read\" must be none, text or listing.");
                 }
-                return new Field(type, id, label, help, null, List.of(), 0, 0, 1, false, required, 0, choose, read);
+                return new Field(type, id, label, help, null, List.of(), 0, 0, 1, false, required, 0, choose, read, "");
             }
             case CHOICE -> {
                 if (!o.has("options") || !o.get("options").isJsonArray() || o.getAsJsonArray("options").isEmpty()) {
@@ -129,7 +130,11 @@ public final class FormSpec {
                 if (options.size() > 200) throw new PluginException(where + " (" + id + "): a choice may have at most 200 options.");
                 String def = o.has("default") ? text(o, "default", false, 1000, where) : options.get(0);
                 if (!options.contains(def)) throw new PluginException(where + " (" + id + "): the default \"" + def + "\" is not one of the options.");
-                return new Field(type, id, label, help, def, List.copyOf(options), 0, 0, 1, false, false, 0, "", "");
+                String style = o.has("style") ? text(o, "style", false, 10, where).toLowerCase(java.util.Locale.ROOT) : "popup";
+                if (!style.equals("popup") && !style.equals("radio")) {
+                    throw new PluginException(where + " (" + id + "): \"style\" must be popup or radio.");
+                }
+                return new Field(type, id, label, help, def, List.copyOf(options), 0, 0, 1, false, false, 0, "", "", style);
             }
             default -> {
                 boolean integer = o.has("integer") && o.get("integer").isJsonPrimitive() && o.get("integer").getAsBoolean();
@@ -139,7 +144,7 @@ public final class FormSpec {
                 double def = o.has("default") ? number(o, "default", where, 0, -LIMIT, LIMIT) : Math.max(min, Math.min(0, max));
                 if (def < min || def > max) throw new PluginException(where + " (" + id + "): the default " + def + " is outside min and max.");
                 double step = o.has("step") ? number(o, "step", where, 1, 1e-9, LIMIT) : 1;
-                return new Field(type, id, label, help, def, List.of(), min, max, step, integer, false, 0, "", "");
+                return new Field(type, id, label, help, def, List.of(), min, max, step, integer, false, 0, "", "", "");
             }
         }
     }

@@ -1,0 +1,28 @@
+{
+  "title": "Remove Duplicate Lines",
+  "fields": [
+    {
+      "type": "label",
+      "label": "A line is removed when it is the same as the line before it. The first line of each run stays."
+    },
+    {
+      "id": "leading",
+      "label": "Ignore leading whitespace",
+      "type": "checkbox",
+      "default": false
+    },
+    {
+      "id": "trailing",
+      "label": "Ignore trailing whitespace",
+      "type": "checkbox",
+      "default": false
+    },
+    {
+      "id": "blank",
+      "label": "Remove blank lines",
+      "type": "checkbox",
+      "default": false,
+      "help": "Blank lines (empty or only spaces and tabs) are removed first, so lines that were only apart by blank lines become neighbors."
+    }
+  ]
+}

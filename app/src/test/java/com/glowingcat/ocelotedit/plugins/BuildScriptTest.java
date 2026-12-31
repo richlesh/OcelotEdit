@@ -45,7 +45,7 @@ public class BuildScriptTest {
 
         String json = Files.readString(new File(out, "plugins-index.json").toPath());
         List<PluginCatalog.Entry> entries = PluginCatalog.parse(json);
-        assertEquals(List.of("Insert", "Line Wrap", "Sort Lines", "Text Case"), entries.stream().map(PluginCatalog.Entry::name).toList());
+        assertEquals(List.of("Comments", "Duplicate Lines", "Insert", "Line Numbers", "Line Wrap", "Quotes", "Sort Lines", "Text Case", "Whitespace", "Zap Gremlins"), entries.stream().map(PluginCatalog.Entry::name).toList());
 
         for (PluginCatalog.Entry e : entries) {
             File zip = new File(out, e.file());

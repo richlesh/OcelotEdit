@@ -1,0 +1,13 @@
+{
+  "id": "com.glowingcat.zap-gremlins",
+  "name": "Zap Gremlins",
+  "version": "1.0.0",
+  "author": "Glowing Cat Software",
+  "description": "Finds the characters that sneak into text and cause trouble (characters outside ASCII, control characters, and nulls) and deletes them or replaces them with a plain ASCII equivalent, characters of your choice, or an HTML entity. Works on the selection, or on the whole document if nothing is selected.",
+  "script": "main.js",
+  "menu": {
+    "label": "Zap Gremlins...",
+    "function": "zapGremlins",
+    "dialog": "dialogs/zap.json"
+  }
+}

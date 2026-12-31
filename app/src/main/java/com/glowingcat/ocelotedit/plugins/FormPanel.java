@@ -92,6 +92,7 @@ public final class FormPanel extends JPanel {
                 return spinner;
             }
             case CHOICE -> {
+                if (f.style().equals("radio")) return new RadioInput(f);
                 JComboBox<String> combo = new JComboBox<>(f.options().toArray(new String[0]));
                 combo.setSelectedItem(f.defaultValue());
                 return combo;
@@ -104,6 +105,33 @@ public final class FormPanel extends JPanel {
 
     /** The folder the last file chooser was in, so the next one starts there. */
     private static File lastFolder;
+
+    /** One choice out of several, as radio buttons one under another. */
+    private static final class RadioInput extends JPanel {
+        private final java.util.List<JRadioButton> buttons = new java.util.ArrayList<>();
+
+        RadioInput(FormSpec.Field field) {
+            super();
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+            ButtonGroup group = new ButtonGroup();
+            for (String option : field.options()) {
+                JRadioButton b = new JRadioButton(option, option.equals(field.defaultValue()));
+                b.setAlignmentX(Component.LEFT_ALIGNMENT);
+                group.add(b);
+                buttons.add(b);
+                add(b);
+            }
+        }
+
+        String selected() {
+            for (JRadioButton b : buttons) if (b.isSelected()) return b.getText();
+            return buttons.isEmpty() ? "" : buttons.get(0).getText();
+        }
+
+        void select(String option) {
+            for (JRadioButton b : buttons) if (b.getText().equals(option)) b.setSelected(true);
+        }
+    }
 
     /** A file or folder the user picks: a box that shows the choice and a button that opens the file chooser. */
     private static final class PathInput extends JPanel {
@@ -154,6 +182,7 @@ public final class FormPanel extends JPanel {
         else if (c instanceof JCheckBox b) b.setSelected((Boolean) value);
         else if (c instanceof JComboBox<?> x) x.setSelectedItem(value);
         else if (c instanceof JSpinner s) s.setValue(((Number) value).doubleValue());
+        else if (c instanceof RadioInput r) r.select(String.valueOf(value));
         else if (c instanceof PathInput p) p.set(value instanceof File file ? file : new File(String.valueOf(value)));
     }
 
@@ -191,6 +220,7 @@ public final class FormPanel extends JPanel {
             else if (c instanceof JTextArea a) v = a.getText();
             else if (c instanceof JCheckBox b) v = b.isSelected();
             else if (c instanceof JComboBox<?> x) v = String.valueOf(x.getSelectedItem());
+            else if (c instanceof RadioInput r) v = r.selected();
             else if (c instanceof PathInput p) v = p.chosen == null ? null : PathValue.of(p.chosen, f.read());
             else {
                 double d = ((Number) ((JSpinner) c).getValue()).doubleValue();

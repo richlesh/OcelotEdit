@@ -180,6 +180,15 @@ Most commands change the text they are given. An **insert** command adds text in
 
 The Insert plugin is built this way. Its `plugin.json` has `"mode": "insert"` once, at the top, and every command inherits it.
 
+### Line and Selection Commands
+
+Two more modes decide which text a command gets and what its result replaces:
+
+- `"mode": "lines"`: the command works on **whole lines**. `text` is every line the selection touches, or the line the caret is on if nothing is selected, with its line break. If the selection ends just after a line break, the next line is not included. The result replaces those lines, and they stay selected. Comments' **Un/Comment lines** works this way.
+- `"mode": "selection"`: the command gets **exactly the selection**. If nothing is selected, it gets the line the caret is on, without its line break. The result replaces just that text. Comments' **Un/Comment block** works this way.
+
+Both are set in the same places as `insert`. The default, `replace`, uses the selection or, with no selection, the whole document.
+
 ### Limits
 
 Replace and Print are for text. When you switch from hex to text, OcelotEdit asks first if the text editor could not write the same bytes back (for example because some are not valid in the encoding, or because the line endings are mixed). The undo history of either editor is dropped when you switch.
@@ -292,8 +301,14 @@ The easiest way to get them is **Manage Plugins > Get Plugins...**. They are als
 | Plugin | Commands |
 |--------|----------|
 | **Sort Lines** | **Sort Lines...** asks for **Ascending** or **Descending** order, **Numeric** order (by the number at the start of each line), whether to **ignore leading whitespace**, and whether the sort is **case sensitive**. Lines that compare equal keep their order. Text is compared by character code, so the result is the same on every computer. |
-| **Text Case** | **Upper Case**, **Lower Case**, and **Title Case** (a capital letter at the start of each word, after a space, hyphen, dash, opening bracket or double quote). |
+| **Text Case** | **Capitalize lines** (the first letter of each line), **Capitalize sentences** (the first letter after a period, question mark or exclamation mark, and at the start of each line), **Title Case** (a capital letter at the start of each word, after a space, hyphen, dash, opening bracket or double quote), **Lowercase**, and **Uppercase**. |
 | **Insert** | Puts something at the caret, or in place of the selection: **File Contents...** (a text file you pick), **File/Folder Path...** (full path, name only, or the containing folder), **Folder Listing...** (names, names with sizes, or full paths), **Lorem Ipsum...** (paragraphs, sentences or words), **Current Date** and **Current Time** (short and long), **Timestamp** (short, and full in ISO 8601 with the time zone), **Unique Identifier** (a random UUID), and **Emoji from shortcode...** (such as `tada` or `:heart:`; a part of a name works when it fits only one emoji). |
+| **Comments** | **Un/Comment lines** puts the comment mark of the file's language (`//`, `#`, `--`, `<!-- -->`, and so on) in front of each selected line, or takes it off if every line already has it. **Un/Comment block** wraps the selection in the language's block comment marks, or removes them. The language comes from the file type; in a plain text file the command explains that it does not know the language. PostScript files (`.ps`, `.eps`) are recognized even though they show as plain text. |
+| **Quotes** | **Educate** changes straight quotes to typesetter's (curly) quotes. Text in code (between backticks or in fenced blocks) and inside `<tags>` is not touched. **Straighten** changes curly quotes back to straight ones. |
+| **Line Numbers** | **Add...** puts a number at the start of each line: you choose the **Starting line number**, the **Increment**, and the **characters to add after** the number. **Remove** takes the numbers off, but only when every non-blank line starts with a number and the numbers go up, so a log that starts each line with a date is not changed. |
+| **Duplicate Lines** | **Duplicate Lines...** removes a line that is the same as the line before it. Lines that are the same but not next to each other stay. You can **ignore leading whitespace**, **ignore trailing whitespace**, and **remove blank lines**. |
+| **Zap Gremlins** | **Zap Gremlins...** finds **Non-ASCII characters**, **Control characters** and **Null characters** (choose any of them) and then does one thing with each: **Delete** it, **Replace with ASCII equivalent** (an accented e becomes e, curly quotes become straight quotes), **Replace with character(s)** you type, **Replace with HTML hex entity** (`&#xE9;`), or **Replace with HTML named entity** (`&eacute;`). |
+| **Whitespace** | **Convert spaces to tabs...** and **Convert tabs to spaces...** ask for the tab width (1 to 16), and whether to change only the indentation at the start of each line. **Strip trailing whitespace** takes spaces and tabs off the end of every line. |
 | **Line Wrap** | **Wrap...** asks for a column and breaks longer lines at spaces (a word longer than the column stays whole, and continuation lines keep the indentation). **Unwrap** joins the lines of each paragraph into one line. Blank lines separate paragraphs. |
 
 ### Plugin Safety
@@ -461,7 +476,7 @@ The repository's `plugins/package.sh` does this for each example plugin and writ
 | `author` | no | Who wrote it. |
 | `description` | no | A few sentences about what it does. |
 | `script` | yes | The path of the JavaScript file. |
-| `mode` | no | `replace` (the default) or `insert`. It sets how the result of every command is used (see [Insert Commands](#insert-commands)). A submenu or a single command can set its own. |
+| `mode` | no | `replace` (the default), `insert`, `lines` or `selection`. It sets how the result of every command is used (see [Insert Commands](#insert-commands) and [Line and Selection Commands](#line-and-selection-commands)). A submenu or a single command can set its own. |
 | `menu` | yes | The plugin's line in the Plugins menu (see below). |
 
 Other keys are ignored, so a plugin written for a newer version can still be loaded.
@@ -486,10 +501,10 @@ A plugin with several commands uses a submenu:
 "menu": {
   "label": "Text Case",
   "items": [
-    { "label": "Upper Case", "function": "upperCase" },
-    { "label": "Lower Case", "function": "lowerCase" },
+    { "label": "Title Case", "function": "titleCase" },
     { "separator": true },
-    { "label": "Title Case", "function": "titleCase" }
+    { "label": "Lowercase", "function": "lowerCase" },
+    { "label": "Uppercase", "function": "upperCase" }
   ]
 }
 ```
@@ -499,7 +514,7 @@ A plugin with several commands uses a submenu:
 | `label` | The text of the menu line (up to 60 characters). By custom, a command that asks for input ends with `...`. |
 | `function` | The name of the JavaScript function to call. It must be a plain function name. |
 | `dialog` | Optional. The path of a dialog file. The dialog is shown before the function runs. |
-| `mode` | Optional. `replace` or `insert`, for this command (or for every command in this submenu). It overrides the `mode` of the plugin. |
+| `mode` | Optional. `replace`, `insert`, `lines` or `selection`, for this command (or for every command in this submenu). It overrides the `mode` of the plugin. |
 | `items` | The lines of a submenu. A submenu inside a submenu is allowed, one level deep. |
 
 A plugin may have at most 200 menu lines.
@@ -526,7 +541,7 @@ function name(text, options, context) {
 | `fileName` | The name of the file, such as `notes.json`, or the name of an unsaved document |
 | `syntax` | The syntax of the document as a MIME-style name, such as `text/json`, `text/xml`, `text/java`, or `text/plain` |
 | `lineEnding` | `"LF"`, `"CRLF"`, or `"CR"`, the line ending of the file |
-| `mode` | `"replace"` or `"insert"`, how the result of this command is used |
+| `mode` | `"replace"`, `"insert"`, `"lines"` or `"selection"`, how the result of this command is used |
 | `now` | The time the command was chosen, as a number of milliseconds since 1970, for `new Date(context.now)`. A script can use `Date.now()` too, but `context.now` is the moment the user chose the command, and it lets a plugin be tested with a fixed time. |
 
 What the function returns:
@@ -583,7 +598,7 @@ The types:
 | `textarea` | Several lines | String | `default`, `required`, `rows` (height, 1 to 30, default 5) |
 | `number` | Number box with arrows | Number | `default` (0, or the nearest allowed value, if missing), `min`, `max`, `step` (default 1), `integer` (`true` rounds the value to a whole number) |
 | `checkbox` | Check box (the `label` is its text) | `true` or `false` | `default` (`true` or `false`, default `false`) |
-| `choice` | Pop-up menu | String, one of the options | `options` (a list of strings, required), `default` (one of the options, the first if missing) |
+| `choice` | Pop-up menu, or radio buttons with `"style": "radio"` | String, one of the options | `options` (a list of strings, required), `default` (one of the options, the first if missing), `style` (`popup`, the default, or `radio`) |
 | `path` | A box and a **Choose...** button for a file chooser | An object about the item chosen, or `null` if none was chosen (see below) | `choose` (`file`, `folder` or `any`; default `file`), `read` (`none`, `text` or `listing`; default `none`), `required` |
 | `label` | Fixed text, no value | none | `label` (the text) |
 
@@ -690,7 +705,7 @@ Change a plugin's `version` in its `plugin.json` when you change the plugin: tha
 - Keep a final line break the way you found it. The Sort Lines plugin takes it off, sorts, and puts it back.
 - Skip the dialog when a command does not need one. A command without a dialog runs with one click.
 - For several related commands, use one plugin with a submenu and one script, like Text Case.
-- Read the four example plugins in the `plugins` folder of the repository. They are complete, and the tests in the repository run them.
+- Read the ten example plugins in the `plugins` folder of the repository. They are complete, and the tests in the repository run them.
 
 ---
 

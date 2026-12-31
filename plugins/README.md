@@ -1,11 +1,17 @@
 # OcelotEdit example plugins
 
-Four plugins that show how plugins are written. Each is a folder with a `plugin.json`, a `main.js`, and, if it asks for input, a dialog file in `dialogs/`. The Plugin Developer Guide in `UserGuide.textbundle` explains every part.
+Ten plugins that show how plugins are written. Each is a folder with a `plugin.json`, a `main.js`, and, if it asks for input, a dialog file in `dialogs/`. The Plugin Developer Guide in `UserGuide.textbundle` explains every part.
 
 | Folder | Plugin | Shows |
 |--------|--------|-------|
 | `sort-lines` | Sort Lines | One command with a dialog that has a choice and three check boxes |
 | `text-case` | Text Case | A submenu of commands with no dialog |
+| `comments` | Comments | `lines` and `selection` modes, and choosing the behavior from `context.syntax` |
+| `quotes` | Quotes | Text processing that leaves code and tags alone |
+| `line-numbers` | Line Numbers | A dialog with number and text fields, and a command that refuses to change text it does not understand |
+| `duplicate-lines` | Duplicate Lines | A dialog of check boxes |
+| `zap-gremlins` | Zap Gremlins | Radio buttons, check boxes and a text field in one dialog |
+| `whitespace` | Whitespace | Two dialogs and a command without one, in one submenu |
 | `line-wrap` | Line Wrap | A submenu where one command has a dialog (a number) and one does not |
 | `insert` | Insert | Insert mode (results go at the caret), separators in a submenu, and dialogs that pick a file or folder |
 
@@ -27,7 +33,7 @@ To build the ZIP files and the list yourself:
 
 ## Write one
 
-Start from the closest example, change `id` in `plugin.json` (it must be unique), and edit the script. The tests in `app/src/test/java/com/glowingcat/ocelotedit/plugins/ExamplePluginsTest.java` run these three plugins and are a model for testing your own.
+Start from the closest example, change `id` in `plugin.json` (it must be unique), and edit the script. The tests in `app/src/test/java/com/glowingcat/ocelotedit/plugins/ExamplePluginsTest.java` run these plugins and are a model for testing your own.
 
 ## Try the files before publishing
 

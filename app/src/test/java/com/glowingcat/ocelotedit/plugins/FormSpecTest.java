@@ -49,6 +49,20 @@ public class FormSpecTest {
     }
 
     @Test
+    public void aChoiceCanBeShownAsRadioButtons() throws Exception {
+        FormSpec s = FormSpec.parse("{\"fields\":[{\"id\":\"a\",\"type\":\"choice\",\"options\":[\"X\",\"Y\"],\"style\":\"Radio\"},"
+                + "{\"id\":\"b\",\"type\":\"choice\",\"options\":[\"X\"]}]}");
+        assertEquals("radio", s.fields().get(0).style());
+        assertEquals("popup", s.fields().get(1).style());
+        try {
+            FormSpec.parse("{\"fields\":[{\"id\":\"a\",\"type\":\"choice\",\"options\":[\"X\"],\"style\":\"grid\"}]}");
+            org.junit.Assert.fail("a style must be popup or radio");
+        } catch (PluginException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("popup or radio"));
+        }
+    }
+
+    @Test
     public void aFieldWithoutATypeIsText() throws Exception {
         FormSpec s = FormSpec.parse("{\"fields\":[{\"id\":\"a\"}]}");
         assertEquals(FormSpec.Type.TEXT, s.fields().get(0).type());
