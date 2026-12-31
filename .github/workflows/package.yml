@@ -158,7 +158,6 @@ jobs:
               --add-modules ALL-MODULE-PATH \
               --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
               --java-options "$JAVA_OPTS" \
-              --file-associations packaging/associations/txt.properties \
               --type app-image
           elif [ "${{ runner.os }}" = "Linux" ]; then
             jpackage \
@@ -272,7 +271,6 @@ jobs:
               --add-modules ALL-MODULE-PATH \
               --jlink-options "--strip-debug --no-header-files --no-man-pages --compress zip-6" \
               --java-options "$JAVA_OPTS" \
-              --file-associations packaging/associations/txt.properties \
               --type app-image
 
             # Package the installer from the app-image.
