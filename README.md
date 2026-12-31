@@ -6,7 +6,7 @@ A developer file viewer and editor, in development. It will show source code, JS
 
 ## Status
 
-Phases 1 to 4 of 6 are done: the application shell, the text editor, the hex editor and the preview pane.
+Phases 1 to 5 of 6 are done: the application shell, the text editor, the hex editor, the preview pane and the extras. Packaging and release are left.
 
 - **Window:** a list of open files on the left, the editor in the middle with a status bar under it, and a preview pane on the right that can be hidden. It opens by itself for pictures, SVG, PDF and PostScript, and stays closed for a file you closed it on.
 - **Opening files:** File > Open (several at once), Open Recent, drag and drop, files passed on the command line or by the OS. A file is never listed twice, even across windows or through a symbolic link.
@@ -27,6 +27,12 @@ Phases 1 to 4 of 6 are done: the application shell, the text editor, the hex edi
   - **PDF:** page by page with previous and next, zoom, and a password prompt. JBIG2 and JPEG 2000 images inside a PDF are not drawn.
   - **PostScript and EPS:** drawn with Ghostscript, which is not bundled (AGPL). OcelotEdit finds it on the PATH and in the usual folders (Homebrew, MacPorts, Program Files), or you can give its path in Settings. It runs with `-dSAFER` (no writing or deleting files) and a 30 second limit. Without Ghostscript the pane says how to install it.
   - **Edits:** hex edits and text edits are previewed before saving. Files over 100 MB are not previewed, and the pane says so.
+
+- **Check and format (Edit menu):** Check JSON or XML reports the first error with its line and column and moves the caret there. Format JSON or XML re-indents with your tab setting as one undoable change.
+  - **JSON:** numbers keep their spelling (`1.50`, `1E5`, very large integers), key order and repeated keys are kept. JSON with Comments can be checked but not formatted, because formatting would drop the comments.
+  - **XML:** well-formedness is checked without reading external files or the network. Formatting is refused when the document has a DOCTYPE (its entities would change) or text beside elements (its spaces would change).
+  - YAML, INI and Properties have highlighting only; there is no checker for them.
+- **Byte Inspector (View menu, hex editor only):** a small window that shows the bytes at the caret as 8, 16, 32 and 64-bit integers (signed and unsigned), floats and binary, in little-endian and big-endian order. It follows the caret.
 
 See [PLAN.md](PLAN.md) for what comes next.
 

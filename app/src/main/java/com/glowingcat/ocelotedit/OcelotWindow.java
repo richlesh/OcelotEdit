@@ -79,6 +79,7 @@ public class OcelotWindow {
     private FindDialog findDialog;
     private ReplaceDialog replaceDialog;
     private HexFindDialog hexFindDialog;
+    private ByteInspector inspector;
 
     /** The paper, orientation and margins chosen in Page Setup, shared by all windows. */
     private static java.awt.print.PageFormat pageFormat;
@@ -666,9 +667,11 @@ public class OcelotWindow {
             statusBar.setInsertMode(v.isInsertMode());
             statusBar.setHexCounts(v.selectionEnd() - v.selectionStart(), hex.table().length());
             statusBar.setSaved(f.isUntitled() || !f.file().exists() ? null : hex.lastModifiedOnDisk());
+            updateInspector();
             return;
         }
         statusBar.setHexMode(false);
+        updateInspector();
         TextDocument doc = selectedDocument();
         if (doc == null) {
             statusBar.clear();
@@ -906,6 +909,99 @@ public class OcelotWindow {
         area.setCaretPosition(Math.min(caret, converted.length()));
     }
 
+    /** Edit > Check JSON or XML: says whether the document is well formed, and goes to the first error if not. */
+    void validateDocument() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        DocumentTools.Kind kind = DocumentTools.kindOf(doc.syntax());
+        if (kind == null) return;
+        try {
+            DocumentTools.validate(kind, doc.text(), DocumentTools.allowsComments(doc.syntax()));
+            prompts.info(frame, "Check " + kind.label, "This is well-formed " + kind.label + ".");
+        } catch (DocumentTools.Problem p) {
+            showProblem(doc, kind, p);
+        }
+    }
+
+    /** Edit > Format JSON or XML: lays the document out with one indent per level, as one undoable change. */
+    void formatDocument() {
+        TextDocument doc = selectedDocument();
+        if (doc == null) return;
+        DocumentTools.Kind kind = DocumentTools.kindOf(doc.syntax());
+        if (kind == null) return;
+        if (DocumentTools.allowsComments(doc.syntax())) {
+            prompts.info(frame, "Format " + kind.label, "Formatting would remove the comments in this file, so it is not done. Check it instead.");
+            return;
+        }
+        String text = doc.text();
+        String indent = preferences.isUseTabs() ? "\t" : " ".repeat(preferences.getTabSize());
+        String formatted;
+        try {
+            formatted = DocumentTools.format(kind, text, indent);
+        } catch (DocumentTools.Problem p) {
+            showProblem(doc, kind, p);
+            return;
+        }
+        if (formatted.equals(text)) return;
+        RSyntaxTextArea area = doc.textArea();
+        int line = 0;
+        try {
+            line = area.getLineOfOffset(area.getCaretPosition());
+        } catch (javax.swing.text.BadLocationException e) {
+            // keep the top
+        }
+        area.beginAtomicEdit();
+        try {
+            area.replaceRange(formatted, 0, text.length());
+        } finally {
+            area.endAtomicEdit();
+        }
+        try {
+            area.setCaretPosition(area.getLineStartOffset(Math.min(line, area.getLineCount() - 1)));
+        } catch (javax.swing.text.BadLocationException e) {
+            area.setCaretPosition(0);
+        }
+    }
+
+    private void showProblem(TextDocument doc, DocumentTools.Kind kind, DocumentTools.Problem p) {
+        if (p.line > 0) {
+            RSyntaxTextArea area = doc.textArea();
+            try {
+                int line = Math.min(p.line, area.getLineCount()) - 1;
+                int start = area.getLineStartOffset(line);
+                int end = area.getLineEndOffset(line);
+                area.setCaretPosition(Math.min(start + Math.max(0, p.column - 1), Math.max(start, end - 1)));
+            } catch (javax.swing.text.BadLocationException e) {
+                // the message still says where
+            }
+        }
+        prompts.error(frame, "Check " + kind.label, (p.line > 0 ? "Line " + p.line + (p.column > 0 ? ", column " + p.column : "") + ": " : "")
+                + p.getMessage());
+    }
+
+    void showByteInspector() {
+        if (selectedHex() == null) return;
+        if (inspector == null) inspector = new ByteInspector(frame);
+        inspector.setVisible(true);
+        updateInspector();
+    }
+
+    ByteInspector byteInspector() { return inspector; }
+
+    private void updateInspector() {
+        if (inspector == null || !inspector.isVisible()) return;
+        HexDocument hex = selectedHex();
+        if (hex == null) {
+            inspector.show(null, 0, 0);
+            return;
+        }
+        long caret = hex.view().caret();
+        long length = hex.table().length();
+        byte[] bytes = new byte[(int) Math.max(0, Math.min(com.glowingcat.ocelotedit.hex.ByteValues.MAX_BYTES, length - caret))];
+        int got = bytes.length == 0 ? 0 : hex.table().read(caret, bytes, 0, bytes.length);
+        inspector.show(got == bytes.length ? bytes : java.util.Arrays.copyOf(bytes, Math.max(0, got)), caret, length);
+    }
+
     private void showFindDialog() {
         HexDocument hex = selectedHex();
         if (hex != null) {
@@ -1046,6 +1142,18 @@ public class OcelotWindow {
         edit.addSeparator();
         edit.add(item("Convert Tabs to Spaces", null, e -> convertTabs(true)));
         edit.add(item("Convert Spaces to Tabs", null, e -> convertTabs(false)));
+        edit.addSeparator();
+        JMenuItem validate = item("Check JSON or XML", null, e -> validateDocument());
+        JMenuItem format = item("Format JSON or XML", KeyStroke.getKeyStroke(KeyEvent.VK_F, mask | shift | InputEvent.ALT_DOWN_MASK),
+                e -> formatDocument());
+        edit.add(validate);
+        edit.add(format);
+        edit.addMenuListener(menuListener(() -> {
+            TextDocument d = selectedDocument();
+            boolean tools = d != null && DocumentTools.kindOf(d.syntax()) != null;
+            validate.setEnabled(tools);
+            format.setEnabled(tools);
+        }));
         menuBar.add(edit);
 
         JMenu search = new JMenu("Search");
@@ -1071,7 +1179,10 @@ public class OcelotWindow {
         JMenuItem showText = item("Show as Text", null, e -> showAsText(selectedFile()));
         view.add(showHex);
         view.add(showText);
+        JMenuItem inspect = item("Byte Inspector", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask | shift), e -> showByteInspector());
+        view.add(inspect);
         view.addMenuListener(menuListener(() -> {
+            inspect.setEnabled(selectedHex() != null);
             OpenFile f = selectedFile();
             boolean textFile = f != null && f.kind().isText();
             showHex.setEnabled(textFile && f.hex() == null);
