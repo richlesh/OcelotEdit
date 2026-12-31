@@ -16,6 +16,7 @@ public class PreferencesDialog extends JDialog {
     private final JComboBox<String> themeCombo;
     private final JCheckBox useTabsBox;
     private final JSpinner tabSizeSpinner;
+    private final JCheckBox hexUpperBox;
     private final Color[] highlightColor;
     private final Color[] buttonHighlightColor;
     private boolean confirmed = false;
@@ -31,6 +32,7 @@ public class PreferencesDialog extends JDialog {
         themeCombo.setSelectedItem(prefs.isDarkMode() ? "Dark" : "Light");
         useTabsBox = new JCheckBox("Use tabs", prefs.isUseTabs());
         tabSizeSpinner = new JSpinner(new SpinnerNumberModel(prefs.getTabSize(), 1, 8, 1));
+        hexUpperBox = new JCheckBox("Show hex digits in capitals", prefs.isHexUppercase());
         highlightColor = new Color[]{prefs.getHighlightColorObj()};
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
@@ -67,6 +69,16 @@ public class PreferencesDialog extends JDialog {
         c.gridwidth = 1;
         row = field(panel, c, row, "Spaces for tab:", tabSizeSpinner);
         row = field(panel, c, row, "Highlight color:", swatch(highlightColor, "Highlight Color"));
+
+        c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(10, 6, 10, 6);
+        panel.add(new JSeparator(), c);
+        c.insets = new Insets(4, 6, 4, 6);
+        c.gridwidth = 1;
+        row = header(panel, c, row, "Hex editor");
+        c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.NONE;
+        panel.add(hexUpperBox, c);
+        c.gridwidth = 1;
 
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(10, 6, 10, 6);
@@ -128,6 +140,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setTheme("Dark".equals(themeCombo.getSelectedItem()) ? "dark" : "light");
         prefs.setUseTabs(useTabsBox.isSelected());
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
+        prefs.setHexUppercase(hexUpperBox.isSelected());
         prefs.setHighlightColor(highlightColor[0]);
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
     }

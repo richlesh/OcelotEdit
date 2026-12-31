@@ -3,6 +3,11 @@
  */
 package com.glowingcat.ocelotedit;
 
+import com.glowingcat.ocelotedit.hex.HexFormat;
+import com.glowingcat.ocelotedit.hex.HexOffsets;
+import com.glowingcat.ocelotedit.hex.HexSaver;
+import com.glowingcat.ocelotedit.hex.HexTextEncoding;
+import com.glowingcat.ocelotedit.hex.HexView;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
 import javax.swing.*;
@@ -52,6 +57,7 @@ public class OcelotWindow {
     private JLabel filePathLabel;
     private JToggleButton wordWrapToggle;
     private JToggleButton invisiblesToggle;
+    private JToggleButton hexToggle;
     private JToggleButton previewToggle;
     private JToggleButton darkModeToggle;
     private boolean previewVisible;
@@ -63,6 +69,7 @@ public class OcelotWindow {
     private boolean checkingExternalChanges;
     private FindDialog findDialog;
     private ReplaceDialog replaceDialog;
+    private HexFindDialog hexFindDialog;
 
     /** The paper, orientation and margins chosen in Page Setup, shared by all windows. */
     private static java.awt.print.PageFormat pageFormat;
@@ -75,6 +82,8 @@ public class OcelotWindow {
             @Override public void syntaxChosen(String style) { setSyntaxOfSelected(style); }
             @Override public void encodingChosen(TextEncoding encoding) { setEncodingOfSelected(encoding); }
             @Override public void lineEndingChosen(String lineEnding) { setLineEndingOfSelected(lineEnding); }
+            @Override public void hexEncodingChosen(HexTextEncoding encoding) { setHexEncodingOfSelected(encoding); }
+            @Override public void insertModeToggled() { toggleInsertModeOfSelected(); }
         });
         countsTimer = new javax.swing.Timer(150, e -> updateCounts());
         countsTimer.setRepeats(false);
@@ -100,6 +109,7 @@ public class OcelotWindow {
 
             @Override
             public void windowClosed(WindowEvent e) {
+                for (OpenFile f : openFiles()) disposeContent(f);
                 openInstances.remove(OcelotWindow.this);
                 if (openInstances.isEmpty()) {
                     lastWindowClosed.run();
@@ -197,6 +207,12 @@ public class OcelotWindow {
         return fileList.getSelectedValue();
     }
 
+    /** The hex editor state of the selected file, or null. */
+    HexDocument selectedHex() {
+        OpenFile f = selectedFile();
+        return f == null ? null : f.hex();
+    }
+
     /** The text editor state of the selected file, or null. */
     TextDocument selectedDocument() {
         OpenFile f = selectedFile();
@@ -228,16 +244,20 @@ public class OcelotWindow {
         }
         FileKind kind = FileKind.detect(entry.file());
         entry.setKind(kind);
-        if (kind.isText() && entry.canonical().length() <= TextDocument.MAX_BYTES) {
-            try {
+        try {
+            if (kind.isText() && entry.canonical().length() <= TextDocument.MAX_BYTES) {
                 FileText.Decoded d = FileText.read(entry.canonical().toPath());
                 TextDocument doc = newDocument(entry);
                 doc.setSyntax(Syntaxes.styleFor(entry.name(), firstLine(d.text())));
                 doc.load(d.text(), d.encoding(), d.lineEnding(), entry.file().lastModified());
-            } catch (IOException | RuntimeException e) {
-                prompts.error(frame, "Open", "Error reading " + file.getName() + ": " + e.getMessage());
-                return false;
+            } else {
+                // Binary files, images and text too large for the text editor are shown as bytes
+                HexDocument hex = HexDocument.open(entry.file(), preferences, preferences.isDarkMode(), hexListener(entry));
+                attachHex(entry, hex);
             }
+        } catch (IOException | RuntimeException e) {
+            prompts.error(frame, "Open", "Error reading " + file.getName() + ": " + e.getMessage());
+            return false;
         }
         files.addElement(entry);
         fileList.setSelectedIndex(files.size() - 1);
@@ -280,6 +300,53 @@ public class OcelotWindow {
         return doc;
     }
 
+    /** Wires a hex document's events to the window. */
+    private HexView.Listener hexListener(OpenFile entry) {
+        return new HexView.Listener() {
+            @Override
+            public void stateChanged() {
+                if (entry == selectedFile()) updateStatusBar();
+            }
+
+            @Override
+            public void edited() {
+                hexEdited(entry);
+            }
+        };
+    }
+
+    private void attachHex(OpenFile entry, HexDocument hex) {
+        String card = "hex" + System.identityHashCode(entry);
+        editorHost.add(hex.component(), card);
+        cards.put(entry, card);
+        entry.setHex(hex);
+    }
+
+    private void hexEdited(OpenFile entry) {
+        HexDocument hex = entry.hex();
+        if (hex == null) return;
+        // Undoing back to the saved bytes makes the file clean again
+        if (hex.isDirty() != entry.isDirty()) {
+            entry.setDirty(hex.isDirty());
+            fileList.repaint();
+        }
+        if (entry == selectedFile()) updateStatusBar();
+    }
+
+    /** Takes the editor of a file out of the window and lets go of its file. */
+    private void disposeContent(OpenFile f) {
+        cards.remove(f);
+        if (f.document() != null) {
+            editorHost.remove(f.document().component());
+            f.setDocument(null);
+        }
+        if (f.hex() != null) {
+            editorHost.remove(f.hex().component());
+            f.hex().close();
+            f.setHex(null);
+        }
+    }
+
     private void edited(OpenFile entry) {
         if (!entry.isDirty()) {
             entry.setDirty(true);
@@ -305,9 +372,7 @@ public class OcelotWindow {
         if (f.isDirty() && !askAboutUnsaved(f)) return false;
         int index = files.indexOf(f);
         files.removeElement(f);
-        String card = cards.remove(f);
-        if (card != null && f.document() != null) editorHost.remove(f.document().component());
-        f.setDocument(null);
+        disposeContent(f);
         if (!files.isEmpty()) fileList.setSelectedIndex(Math.min(index, files.size() - 1));
         showSelected();
         return true;
@@ -377,13 +442,14 @@ public class OcelotWindow {
 
     /** Saves the file, asking for a name if it has none. Returns false if nothing was saved. */
     boolean saveFile(OpenFile f) {
-        if (f == null || f.document() == null) return false;
-        return f.isUntitled() ? saveFileAs(f) : write(f, f.file());
+        if (f == null || (f.document() == null && f.hex() == null)) return false;
+        if (f.isUntitled()) return saveFileAs(f);
+        return f.hex() != null ? writeHex(f, f.file()) : write(f, f.file());
     }
 
     /** Asks for a name and saves the file there. Returns false if cancelled or not saved. */
     boolean saveFileAs(OpenFile f) {
-        if (f == null || f.document() == null) return false;
+        if (f == null || (f.document() == null && f.hex() == null)) return false;
         File dir = f.isUntitled() ? null : f.file().getParentFile();
         File target = prompts.chooseSaveFile(frame, f.name(), dir);
         if (target == null) return false;
@@ -400,7 +466,28 @@ public class OcelotWindow {
                 return false;
             }
         }
-        return write(f, target);
+        return f.hex() != null ? writeHex(f, target) : write(f, target);
+    }
+
+    /** Saves a file from the hex editor: the bytes go to a temporary file that then replaces the target. */
+    private boolean writeHex(OpenFile f, File target) {
+        HexDocument hex = f.hex();
+        File written;
+        try {
+            written = HexSaver.save(hex.table(), target);
+        } catch (IOException | RuntimeException ex) {
+            prompts.error(frame, "Save", "Error saving file: " + ex.getMessage());
+            return false;
+        }
+        if (f.isUntitled() || !target.getAbsoluteFile().equals(f.file())) {
+            f.setFile(target);
+            Preferences.addRecentFile(f.file());
+        }
+        hex.saved(written.lastModified());
+        f.setDirty(false);
+        fileList.repaint();
+        showSelectedChrome();
+        return true;
     }
 
     private boolean write(OpenFile f, File target) {
@@ -434,13 +521,31 @@ public class OcelotWindow {
 
     /** File > Revert to Saved: reads the file again, after asking if there are unsaved changes. */
     void revertFile(OpenFile f) {
-        if (f == null || f.document() == null || f.isUntitled()) return;
+        if (f == null || (f.document() == null && f.hex() == null) || f.isUntitled()) return;
         if (f.isDirty() && !prompts.confirmRevert(frame, f.name())) return;
-        readFromDisk(f, null);
+        if (f.hex() != null) readHexFromDisk(f);
+        else readFromDisk(f, null);
+    }
+
+    private boolean readHexFromDisk(OpenFile f) {
+        try {
+            f.hex().reload(f.file());
+            f.setDirty(false);
+            fileList.repaint();
+            showSelectedChrome();
+            return true;
+        } catch (IOException ex) {
+            prompts.error(frame, "Reload", "Error reading file: " + ex.getMessage());
+            return false;
+        }
     }
 
     /** Re-reads the file interpreting its bytes in the given encoding, for a file that was detected wrongly. */
     void reopenWithEncoding(OpenFile f, TextEncoding encoding) {
+        if (f != null && f.hex() != null) {
+            prompts.info(frame, "Reopen with Encoding", "Show the file as text first. The text column of the hex editor has its own character set in the status bar.");
+            return;
+        }
         if (f == null || f.document() == null || f.isUntitled()) return;
         if (f.isDirty() && !prompts.confirmRevert(frame, f.name())) return;
         readFromDisk(f, encoding);
@@ -470,12 +575,17 @@ public class OcelotWindow {
         try {
             for (OpenFile f : openFiles()) {
                 TextDocument doc = f.document();
-                if (doc == null || f.isUntitled() || !f.file().isFile()) continue;
+                HexDocument hex = f.hex();
+                if ((doc == null && hex == null) || f.isUntitled() || !f.file().isFile()) continue;
                 long onDisk = f.file().lastModified();
-                if (onDisk == doc.lastModifiedOnDisk()) continue;
+                if (onDisk == (doc != null ? doc.lastModifiedOnDisk() : hex.lastModifiedOnDisk())) continue;
                 // Ask once per change, even if the user declines
-                doc.setLastModifiedOnDisk(onDisk);
-                if (prompts.confirmReload(frame, f.name(), f.isDirty())) readFromDisk(f, null);
+                if (doc != null) doc.setLastModifiedOnDisk(onDisk);
+                else hex.setLastModifiedOnDisk(onDisk);
+                if (prompts.confirmReload(frame, f.name(), f.isDirty())) {
+                    if (hex != null) readHexFromDisk(f);
+                    else readFromDisk(f, null);
+                }
             }
         } finally {
             checkingExternalChanges = false;
@@ -497,9 +607,14 @@ public class OcelotWindow {
             SwingUtilities.invokeLater(area::requestFocusInWindow);
             if (findDialog != null) findDialog.setTextArea(area);
             if (replaceDialog != null) replaceDialog.setTextArea(area);
+        } else if (f.hex() != null) {
+            cardLayout.show(editorHost, cards.get(f));
+            HexView view = f.hex().view();
+            SwingUtilities.invokeLater(() -> view.focusTarget().requestFocusInWindow());
+            if (hexFindDialog != null) hexFindDialog.setView(view);
         } else {
             cardLayout.show(editorHost, INFO_CARD);
-            infoPanel.showFile(f);
+            infoPanel.showNothing();
         }
         showSelectedChrome();
     }
@@ -509,10 +624,27 @@ public class OcelotWindow {
         OpenFile f = selectedFile();
         filePathLabel.setText(f == null ? " " : f.isUntitled() ? "(not saved yet)" : f.file().getAbsolutePath());
         frame.setTitle(f == null ? "OcelotEdit" : "OcelotEdit - " + f.name());
+        hexToggle.setSelected(f != null && f.hex() != null);
+        hexToggle.setEnabled(f != null && f.kind().isText());
+        lookOfToggle(hexToggle);
         updateStatusBar();
     }
 
     private void updateStatusBar() {
+        HexDocument hex = selectedHex();
+        if (hex != null) {
+            OpenFile f = selectedFile();
+            HexView v = hex.view();
+            statusBar.setHexMode(true);
+            statusBar.enableChoices();
+            statusBar.setHexOffset(v.caret());
+            statusBar.setHexEncoding(v.textEncoding());
+            statusBar.setInsertMode(v.isInsertMode());
+            statusBar.setHexCounts(v.selectionEnd() - v.selectionStart(), hex.table().length());
+            statusBar.setSaved(f.isUntitled() || !f.file().exists() ? null : hex.lastModifiedOnDisk());
+            return;
+        }
+        statusBar.setHexMode(false);
         TextDocument doc = selectedDocument();
         if (doc == null) {
             statusBar.clear();
@@ -568,6 +700,20 @@ public class OcelotWindow {
         markEdited();
     }
 
+    void setHexEncodingOfSelected(HexTextEncoding encoding) {
+        HexDocument hex = selectedHex();
+        if (hex == null) return;
+        hex.view().setTextEncoding(encoding);
+        updateStatusBar();
+    }
+
+    void toggleInsertModeOfSelected() {
+        HexDocument hex = selectedHex();
+        if (hex == null) return;
+        hex.view().setInsertMode(!hex.view().isInsertMode());
+        updateStatusBar();
+    }
+
     private void markEdited() {
         OpenFile f = selectedFile();
         if (f != null) {
@@ -575,6 +721,75 @@ public class OcelotWindow {
             fileList.repaint();
         }
         updateStatusBar();
+    }
+
+    // =========================================================================
+    // Text and hex
+    // =========================================================================
+
+    /** Switches a text file to the hex editor. The file's undo history is lost; unsaved text is kept as unsaved bytes. */
+    void showAsHex(OpenFile f) {
+        if (f == null || f.hex() != null || f.document() == null) return;
+        TextDocument text = f.document();
+        String content = text.text();
+        TextEncoding enc = text.encoding();
+        String eol = text.lineEnding();
+        int caretChars = text.textArea().getCaretPosition();
+        HexTextEncoding column = HexTextEncoding.forCharset(enc.charset());
+        HexDocument hex;
+        try {
+            if (!f.isDirty() && !f.isUntitled() && f.file().isFile()) {
+                // Unchanged: show the file itself, byte for byte
+                hex = HexDocument.open(f.file(), preferences, preferences.isDarkMode(), hexListener(f));
+                hex.setLastModifiedOnDisk(text.lastModifiedOnDisk());
+            } else {
+                hex = HexDocument.fromBytes(FileText.encode(content, enc, eol), column, preferences, preferences.isDarkMode(), hexListener(f));
+                hex.setForcedDirty(f.isDirty());
+                hex.setLastModifiedOnDisk(text.lastModifiedOnDisk());
+            }
+        } catch (IOException | RuntimeException e) {
+            prompts.error(frame, "Show as Hex", "Cannot show the file as bytes: " + e.getMessage());
+            return;
+        }
+        hex.view().setTextEncoding(column);
+        hex.rememberTextOrigin(enc, eol, text.syntax());
+        disposeContent(f);
+        attachHex(f, hex);
+        // Put the caret on the byte of the character it was on
+        long byteOffset = FileText.encode(content.substring(0, Math.min(caretChars, content.length())), enc, eol).length;
+        hex.view().goTo(Math.min(byteOffset, hex.table().length()));
+        showSelected();
+    }
+
+    /** Switches a text file back from the hex editor, asking first if its bytes would change in the text editor. */
+    void showAsText(OpenFile f) {
+        if (f == null || f.hex() == null || !f.kind().isText()) return;
+        HexDocument hex = f.hex();
+        if (hex.table().length() > TextDocument.MAX_BYTES) {
+            prompts.info(frame, "Show as Text", "This file is larger than " + FileInfoPanel.size(TextDocument.MAX_BYTES)
+                    + ", the most the text editor opens.");
+            return;
+        }
+        byte[] bytes = hex.bytes();
+        FileText.Decoded d = FileText.decode(bytes, hex.textEncoding());
+        boolean exact = java.util.Arrays.equals(FileText.encode(d.text(), d.encoding(), d.lineEnding()), bytes);
+        if (!exact && !prompts.confirmLossyDecode(frame, d.encoding().label())) return;
+        long caretByte = hex.view().caret();
+        String syntax = hex.textSyntax() != null ? hex.textSyntax() : Syntaxes.styleFor(f.name(), firstLine(d.text()));
+        long modified = hex.lastModifiedOnDisk();
+        boolean dirty = f.isDirty();
+        disposeContent(f);
+        TextDocument doc = newDocument(f);
+        doc.setSyntax(syntax);
+        doc.load(d.text(), d.encoding(), d.lineEnding(), modified);
+        f.setDirty(dirty);
+        // Put the caret on the character of the byte it was on
+        int markLength = d.encoding().bomBytes().length;
+        int prefix = (int) Math.max(0, Math.min(caretByte, bytes.length) - markLength);
+        doc.textArea().setCaretPosition(Math.min(new String(bytes, markLength, prefix, d.encoding().charset())
+                .replace("\r\n", "\n").replace('\r', '\n').length(), d.text().length()));
+        fileList.repaint();
+        showSelected();
     }
 
     // =========================================================================
@@ -601,6 +816,54 @@ public class OcelotWindow {
         }
     }
 
+    private void editUndo() {
+        if (selectedHex() != null) selectedHex().view().undo();
+        else if (selectedDocument() != null) selectedDocument().textArea().undoLastAction();
+    }
+
+    private void editRedo() {
+        if (selectedHex() != null) selectedHex().view().redo();
+        else if (selectedDocument() != null) selectedDocument().textArea().redoLastAction();
+    }
+
+    private void editCut() {
+        if (selectedHex() != null) selectedHex().view().cut();
+        else if (selectedDocument() != null) selectedDocument().textArea().cut();
+    }
+
+    private void editCopy() {
+        if (selectedHex() != null) selectedHex().view().copy();
+        else if (selectedDocument() != null) selectedDocument().textArea().copy();
+    }
+
+    private void editPaste() {
+        if (selectedHex() != null) selectedHex().view().paste();
+        else if (selectedDocument() != null) selectedDocument().textArea().paste();
+    }
+
+    private void editSelectAll() {
+        if (selectedHex() != null) selectedHex().view().selectAll();
+        else if (selectedDocument() != null) selectedDocument().textArea().selectAll();
+    }
+
+    /** Moves the caret to a byte offset of the selected file in the hex editor. Returns false if it is not in hex mode. */
+    boolean goToOffset(long offset) {
+        HexDocument hex = selectedHex();
+        if (hex == null) return false;
+        hex.view().goTo(offset);
+        return true;
+    }
+
+    private void promptGoToOffset() {
+        HexDocument hex = selectedHex();
+        if (hex == null) return;
+        String answer = prompts.askOffset(frame, hex.table().length());
+        if (answer == null) return;
+        Long target = HexOffsets.parse(answer, hex.view().caret(), hex.table().length());
+        if (target == null) Toolkit.getDefaultToolkit().beep();
+        else hex.view().goTo(target);
+    }
+
     private void convertTabs(boolean toSpaces) {
         TextDocument doc = selectedDocument();
         if (doc == null) return;
@@ -620,6 +883,13 @@ public class OcelotWindow {
     }
 
     private void showFindDialog() {
+        HexDocument hex = selectedHex();
+        if (hex != null) {
+            if (hexFindDialog == null) hexFindDialog = new HexFindDialog(frame, hex.view());
+            else hexFindDialog.setView(hex.view());
+            hexFindDialog.setVisible(true);
+            return;
+        }
         TextDocument doc = selectedDocument();
         if (doc == null) return;
         if (findDialog == null) findDialog = new FindDialog(frame, doc.textArea());
@@ -628,6 +898,10 @@ public class OcelotWindow {
     }
 
     private void showReplaceDialog() {
+        if (selectedHex() != null) {
+            prompts.info(frame, "Replace", "Replace works on text. Show the file as text, or type over the bytes in the hex editor.");
+            return;
+        }
         TextDocument doc = selectedDocument();
         if (doc == null) return;
         if (replaceDialog == null) replaceDialog = new ReplaceDialog(frame, doc.textArea());
@@ -667,6 +941,10 @@ public class OcelotWindow {
     private void printDocument() {
         OpenFile f = selectedFile();
         TextDocument doc = selectedDocument();
+        if (f != null && f.hex() != null) {
+            prompts.info(frame, "Print", "Printing works on text. Show the file as text first.");
+            return;
+        }
         if (f == null || doc == null) return;
         java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
         job.setJobName(f.name());
@@ -733,26 +1011,14 @@ public class OcelotWindow {
         menuBar.add(file);
 
         JMenu edit = new JMenu("Edit");
-        edit.add(item("Undo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().undoLastAction();
-        }));
-        edit.add(item("Redo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask | shift), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().redoLastAction();
-        }));
+        edit.add(item("Undo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask), e -> editUndo()));
+        edit.add(item("Redo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask | shift), e -> editRedo()));
         edit.addSeparator();
-        edit.add(item("Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().cut();
-        }));
-        edit.add(item("Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().copy();
-        }));
-        edit.add(item("Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().paste();
-        }));
+        edit.add(item("Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> editCut()));
+        edit.add(item("Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> editCopy()));
+        edit.add(item("Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> editPaste()));
         edit.addSeparator();
-        edit.add(item("Select All", KeyStroke.getKeyStroke(KeyEvent.VK_A, mask), e -> {
-            if (selectedDocument() != null) selectedDocument().textArea().selectAll();
-        }));
+        edit.add(item("Select All", KeyStroke.getKeyStroke(KeyEvent.VK_A, mask), e -> editSelectAll()));
         edit.addSeparator();
         edit.add(item("Convert Tabs to Spaces", null, e -> convertTabs(true)));
         edit.add(item("Convert Spaces to Tabs", null, e -> convertTabs(false)));
@@ -762,10 +1028,32 @@ public class OcelotWindow {
         search.add(item("Find...", KeyStroke.getKeyStroke(KeyEvent.VK_F, mask), e -> showFindDialog()));
         search.add(item("Replace...", KeyStroke.getKeyStroke(KeyEvent.VK_R, mask), e -> showReplaceDialog()));
         search.addSeparator();
-        search.add(item("Go to Line...", KeyStroke.getKeyStroke(KeyEvent.VK_L, mask), e -> promptGoToLine()));
+        JMenuItem goToLine = item("Go to Line...", null, e -> promptGoToLine());
+        JMenuItem goToOffset = item("Go to Offset...", null, e -> promptGoToOffset());
+        search.add(goToLine);
+        search.add(goToOffset);
+        // One shortcut for both: it asks for a line in text and an offset in bytes
+        KeyStroke goTo = KeyStroke.getKeyStroke(KeyEvent.VK_L, mask);
+        search.addMenuListener(menuListener(() -> {
+            boolean hex = selectedHex() != null;
+            goToLine.setAccelerator(hex ? null : goTo);
+            goToOffset.setAccelerator(hex ? goTo : null);
+        }));
+        goToLine.setAccelerator(goTo);
         menuBar.add(search);
 
         JMenu view = new JMenu("View");
+        JMenuItem showHex = item("Show as Hex", KeyStroke.getKeyStroke(KeyEvent.VK_H, mask | shift), e -> showAsHex(selectedFile()));
+        JMenuItem showText = item("Show as Text", null, e -> showAsText(selectedFile()));
+        view.add(showHex);
+        view.add(showText);
+        view.addMenuListener(menuListener(() -> {
+            OpenFile f = selectedFile();
+            boolean textFile = f != null && f.kind().isText();
+            showHex.setEnabled(textFile && f.hex() == null);
+            showText.setEnabled(textFile && f.hex() != null);
+        }));
+        view.addSeparator();
         view.add(item("Word Wrap", null, e -> setWordWrap(!wordWrap)));
         view.add(item("Show Invisible Characters", null, e -> setInvisibles(!invisibles)));
         view.addSeparator();
@@ -911,6 +1199,17 @@ public class OcelotWindow {
         styleToolbarButton(invisiblesToggle);
         invisiblesToggle.addActionListener(e -> setInvisibles(invisiblesToggle.isSelected()));
         buttons.add(invisiblesToggle);
+
+        hexToggle = new JToggleButton(new HexIcon());
+        hexToggle.setToolTipText("Show as Hex / Show as Text");
+        styleToolbarButton(hexToggle);
+        hexToggle.addActionListener(e -> {
+            OpenFile f = selectedFile();
+            // The button shows the mode the click switches to
+            if (f != null && f.hex() == null) showAsHex(f);
+            else showAsText(f);
+        });
+        buttons.add(hexToggle);
 
         java.net.URL eyeUrl = getClass().getClassLoader().getResource("eye.png");
         ImageIcon eye = eyeUrl == null ? null
@@ -1084,13 +1383,18 @@ public class OcelotWindow {
         b.setBackground(on ? preferences.getButtonHighlightColorObj() : null);
     }
 
+    /** The color to draw a toolbar icon in: dark on the highlight color of a button that is on, the text color otherwise. */
+    private static Color ink(Component c) {
+        return c instanceof AbstractButton b && b.isSelected() && b.isOpaque() ? new Color(0x222222) : c.getForeground();
+    }
+
     /** Three lines of text with an arrow that wraps the last one. */
     private static final class WrapIcon implements Icon {
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(c.getForeground());
+            g2.setColor(ink(c));
             g2.setStroke(new BasicStroke(1.5f));
             g2.drawLine(x + 3, y + 5, x + 17, y + 5);
             g2.drawLine(x + 3, y + 10, x + 17, y + 10);
@@ -1098,6 +1402,23 @@ public class OcelotWindow {
             g2.drawArc(x + 13, y + 10, 8, 10, 270, 180);
             g2.drawLine(x + 13, y + 20, x + 15, y + 18);
             g2.drawLine(x + 13, y + 20, x + 15, y + 22);
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 20; }
+        @Override public int getIconHeight() { return 20; }
+    }
+
+    /** The letters 0x, for the Hex button. */
+    private static final class HexIcon implements Icon {
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(c.isEnabled() ? ink(c) : UIManager.getColor("Button.disabledText"));
+            g2.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.drawString("0x", x + (20 - fm.stringWidth("0x")) / 2, y + (20 + fm.getAscent() - fm.getDescent()) / 2);
             g2.dispose();
         }
 
@@ -1169,6 +1490,8 @@ public class OcelotWindow {
 
     EditorStatusBar statusBar() { return statusBar; }
 
+    HexFindDialog hexFindDialog() { return hexFindDialog; }
+
     /** The text above the editor: the path of the selected file. */
     String pathText() { return filePathLabel.getText(); }
 
@@ -1218,11 +1541,12 @@ public class OcelotWindow {
                 f.document().setWordWrap(wordWrap);
                 f.document().setInvisiblesVisible(invisibles);
             }
+            if (f.hex() != null) f.hex().applyPreferences(preferences, dark);
         }
         statusBar.applyTheme(theme.panelBackground, theme.panelForeground, theme.borderColor);
         darkModeToggle.setSelected(dark);
         darkModeToggle.repaint();
-        for (JToggleButton b : new JToggleButton[]{wordWrapToggle, invisiblesToggle, previewToggle}) lookOfToggle(b);
+        for (JToggleButton b : new JToggleButton[]{wordWrapToggle, invisiblesToggle, hexToggle, previewToggle}) lookOfToggle(b);
     }
 
     // =========================================================================

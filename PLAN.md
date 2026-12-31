@@ -48,9 +48,9 @@ Toolbar on top, status bar at the bottom, and three panes:
 
 ## Phases
 
-1. **Scaffold.** Repo, build, copied chrome (splash, about, license, theme, preferences), icons, CI skeleton, a window that launches with the three panes and an open-file list.
-2. **Text editing.** File-kind detection, text editor, syntax highlighting, status bar, save and reload, find and replace, print.
-3. **Hex editor.** Model, view, editing, find, go to, mode switching, big-file handling.
+1. **Scaffold** (done). Repo, build, copied chrome (splash, about, license, theme, preferences), icons, CI skeleton, a window that launches with the three panes and an open-file list.
+2. **Text editing** (done). File-kind detection, text editor, syntax highlighting, status bar, save and reload, find and replace, print.
+3. **Hex editor** (done). Model, view, editing, find, go to, mode switching, big-file handling.
 4. **Preview.** Raster and SVG, then PDF, then PostScript.
 5. **Extras (optional).** Byte inspector, JSON and XML validation and formatting, printing a hex view.
 6. **Release.** Packaging for all platforms, license key and FastSpring, website page, installer catalog entry, Developer Toolkit bundle card.

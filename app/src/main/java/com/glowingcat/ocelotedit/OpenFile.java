@@ -15,6 +15,7 @@ public final class OpenFile {
     private boolean dirty;
     private FileKind kind = FileKind.TEXT;
     private TextDocument document;
+    private HexDocument hex;
 
     /** @param file the path as the user opened it, which is what the window shows */
     public OpenFile(File file) {
@@ -67,9 +68,13 @@ public final class OpenFile {
     FileKind kind() { return kind; }
     void setKind(FileKind kind) { this.kind = kind; }
 
-    /** The text editor state, or null for a file that does not open as text. */
+    /** The text editor state, or null while the file is shown in the hex editor. */
     TextDocument document() { return document; }
     void setDocument(TextDocument document) { this.document = document; }
+
+    /** The hex editor state, or null while the file is shown in the text editor. */
+    HexDocument hex() { return hex; }
+    void setHex(HexDocument hex) { this.hex = hex; }
 
     public String name() { return file != null ? file.getName() : untitledName; }
 

@@ -6,16 +6,22 @@ A developer file viewer and editor, in development. It will show source code, JS
 
 ## Status
 
-Phases 1 and 2 of 6 are done: the application shell and the text editor.
+Phases 1 to 3 of 6 are done: the application shell, the text editor and the hex editor.
 
 - **Window:** a list of open files on the left, the editor in the middle with a status bar under it, and a preview pane on the right that can be hidden (empty until phase 4).
-- **Opening files:** File > Open (several at once), Open Recent, drag and drop, files passed on the command line or by the OS. A file is never listed twice, even across windows or through a symbolic link. A file that is not text, or is larger than 64 MB, shows an information panel until the hex editor arrives.
+- **Opening files:** File > Open (several at once), Open Recent, drag and drop, files passed on the command line or by the OS. A file is never listed twice, even across windows or through a symbolic link.
 - **Text editing:** syntax highlighting for about 55 languages and formats, including JSON, YAML, XML, INI and Java Properties, chosen from the file name or first line and changeable from the status bar. Undo and redo, find and replace, go to line, tab and space conversion, word wrap, invisible characters, a minimap, printing.
 - **Encodings and line endings:** UTF-8 (with or without a byte order mark), UTF-16 and UTF-32 in either byte order, and legacy encodings. A file is written back in the encoding, byte order mark and line ending it was read in. File > Reopen with Encoding fixes a file that was detected wrongly.
+- **Hex editing:** files that are not text (binary files, images, PDFs) and text files larger than 64 MB open in the hex editor. Any text file can be switched with **View > Show as Hex** and back with **Show as Text**.
+  - **Layout:** an offset column, sixteen bytes per row in hex, and the same bytes as text on the right. The text column reads them as ASCII, a one-byte character set, UTF-8 or UTF-16, chosen from the status bar.
+  - **Editing:** type hex digits in the hex column or characters in the text column, in overwrite or insert mode. Tab switches columns, the Insert key (or the status bar) switches modes. Delete, cut, copy and paste work on bytes, and every edit can be undone. Bytes you changed are drawn in a different color.
+  - **Navigation:** Find for hex bytes or text, with wrap-around and a Stop button. Go to Offset takes decimal, hex (`0x400`) or a relative value (`+16`).
+  - **Large files:** a file is read as needed and never loaded, so a file of several gigabytes opens at once. Edits are kept as a list of changes, so inserting or deleting in the middle costs nothing. Saving writes a temporary file next to the original and moves it into place, keeping permissions and symbolic links; it copies the whole file, so saving a very large file takes as long as copying it. Saving clears the hex editor's undo history.
+  - **Limits:** Replace and Print are for text. Showing a file as text asks first if its bytes would change (for example invalid UTF-8 or mixed line endings), and the undo history of either editor is dropped when you switch.
 - **Saving:** Save, Save As, Revert to Saved, a prompt when a file changes on disk, and a Save/Don't Save/Cancel prompt when closing files with unsaved changes. New documents start untitled.
-- **Settings and chrome:** light and dark themes, editor font and tab settings, About, splash and license dialogs, Check for Updates, and the Window and Help menus shared with the other Glowing Cat apps.
+- **Settings and chrome:** light and dark themes, editor font and tab settings, whether hex digits are capitals, About, splash and license dialogs, Check for Updates, and the Window and Help menus shared with the other Glowing Cat apps.
 
-The hex editor and the previews come in the next phases. See [PLAN.md](PLAN.md).
+The previews come next. See [PLAN.md](PLAN.md).
 
 ## Build and run
 

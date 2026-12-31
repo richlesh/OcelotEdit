@@ -34,6 +34,12 @@ interface Prompts {
     /** Asks for a line number. Returns null if cancelled. */
     String askLine(Component parent, int lineCount);
 
+    /** Asks for a byte offset in a file of {@code length} bytes. Returns what was typed, or null if cancelled. */
+    String askOffset(Component parent, long length);
+
+    /** Switching from bytes to text would change some of them. True to switch anyway. */
+    boolean confirmLossyDecode(Component parent, String encodingLabel);
+
     /** The real dialogs. */
     final class Swing implements Prompts {
         @Override
@@ -86,6 +92,22 @@ interface Prompts {
         @Override
         public void info(Component parent, String title, String message) {
             JOptionPane.showMessageDialog(parent, message, title, JOptionPane.INFORMATION_MESSAGE);
+        }
+
+        @Override
+        public String askOffset(Component parent, long length) {
+            Object r = JOptionPane.showInputDialog(parent, String.format("Go to offset (0 to %,d).%nDecimal, or hex with 0x. A + or - goes forward or back from here.", length),
+                    "Go to Offset", JOptionPane.PLAIN_MESSAGE, null, null, null);
+            return r == null ? null : r.toString();
+        }
+
+        @Override
+        public boolean confirmLossyDecode(Component parent, String encodingLabel) {
+            return JOptionPane.showConfirmDialog(parent,
+                    "These bytes are not exactly what the text editor would write back as " + encodingLabel + ".\n"
+                            + "Some are not valid " + encodingLabel + ", or the line endings are mixed.\n"
+                            + "Saving from text mode would change them.\n\nSwitch to text anyway?",
+                    "Show as Text", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
         }
 
         @Override

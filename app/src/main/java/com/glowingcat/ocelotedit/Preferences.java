@@ -34,6 +34,11 @@ public class Preferences {
     private boolean useTabs = false;
     private int tabSize = 4;
 
+    // --- Hex editor ---
+
+    /** Show hex digits and offsets in capitals. */
+    private boolean hexUppercase = true;
+
     // --- Appearance ---
 
     /** UI theme: "light" or "dark". */
@@ -66,6 +71,9 @@ public class Preferences {
     public void setUseTabs(boolean useTabs) { this.useTabs = useTabs; }
     public int getTabSize() { return tabSize; }
     public void setTabSize(int tabSize) { this.tabSize = Math.max(1, Math.min(8, tabSize)); }
+
+    public boolean isHexUppercase() { return hexUppercase; }
+    public void setHexUppercase(boolean upper) { this.hexUppercase = upper; }
 
     public String getTheme() { return theme; }
     public void setTheme(String theme) { this.theme = "dark".equals(theme) ? "dark" : "light"; }

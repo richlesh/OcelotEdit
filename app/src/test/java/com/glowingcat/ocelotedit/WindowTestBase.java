@@ -39,6 +39,9 @@ public abstract class WindowTestBase {
         int revertAsked;
         File saveTarget;
         String line;
+        String offset;
+        boolean lossyDecode = true;
+        int lossyDecodeAsked;
 
         @Override
         public SaveChoice confirmSave(Component parent, String fileName) {
@@ -72,6 +75,13 @@ public abstract class WindowTestBase {
         @Override public void error(Component parent, String title, String message) { errors.add(message); }
         @Override public void info(Component parent, String title, String message) { infos.add(message); }
         @Override public String askLine(Component parent, int lineCount) { return line; }
+        @Override public String askOffset(Component parent, long length) { return offset; }
+
+        @Override
+        public boolean confirmLossyDecode(Component parent, String encodingLabel) {
+            lossyDecodeAsked++;
+            return lossyDecode;
+        }
     }
 
     private String oldHome;
@@ -147,6 +157,20 @@ public abstract class WindowTestBase {
             }
         }
         throw new AssertionError("No menu item " + menu + " > " + item);
+    }
+
+    /** Does what opening a menu does: runs the menu's listeners, which set the state of its items. */
+    protected static void openMenu(OcelotWindow w, String menu) throws Exception {
+        onEdt(() -> {
+            JMenuBar bar = w.menuBar();
+            for (int i = 0; i < bar.getMenuCount(); i++) {
+                JMenu m = bar.getMenu(i);
+                if (m.getText().equals(menu)) {
+                    for (javax.swing.event.MenuListener l : m.getMenuListeners()) l.menuSelected(new javax.swing.event.MenuEvent(m));
+                }
+            }
+            return null;
+        });
     }
 
     protected static void click(OcelotWindow w, String menu, String item) throws Exception {

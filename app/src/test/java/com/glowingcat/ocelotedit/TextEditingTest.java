@@ -84,7 +84,7 @@ public class TextEditingTest extends WindowTestBase {
     }
 
     @Test
-    public void binaryImageAndOversizedFilesDoNotOpenInTheTextEditor() throws Exception {
+    public void binaryImageAndOversizedFilesOpenAsBytesNotText() throws Exception {
         File bin = file("blob.bin", new byte[]{1, 2, 0, 3, 0, 0, 4});
         File png = file("pic.png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0});
         File big = file("huge.txt", "x");
@@ -99,10 +99,15 @@ public class TextEditingTest extends WindowTestBase {
         assertEquals(FileKind.BINARY, open.get(0).kind());
         assertEquals(FileKind.RASTER_IMAGE, open.get(1).kind());
         assertEquals(FileKind.TEXT, open.get(2).kind());
-        for (OpenFile f : open) assertNull(f.name(), f.document());
-        // With no text editor there is nothing to save, and the status bar is empty
-        assertFalse(onEdt(() -> w.saveFile(w.selectedFile())));
-        assertEquals("", w.statusBar().syntaxText());
+        for (OpenFile f : open) {
+            assertNull(f.name(), f.document());
+            assertNotNull(f.name(), f.hex());
+        }
+        assertEquals(7, open.get(0).hex().table().length());
+        assertEquals(TextDocument.MAX_BYTES + 1024, open.get(2).hex().table().length());
+        assertTrue(w.statusBar().isHexMode());
+        assertEquals("Hex", w.statusBar().syntaxText());
+        assertFalse(w.statusBar().syntaxButtonEnabled());
     }
 
     @Test

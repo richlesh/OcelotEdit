@@ -3,6 +3,9 @@
  */
 package com.glowingcat.ocelotedit;
 
+import com.glowingcat.ocelotedit.hex.HexFormat;
+import com.glowingcat.ocelotedit.hex.HexTextEncoding;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Path2D;
@@ -24,6 +27,12 @@ public class EditorStatusBar extends JPanel {
         void syntaxChosen(String syntaxStyle);
         void encodingChosen(TextEncoding encoding);
         void lineEndingChosen(String lineEnding);
+
+        /** Hex mode: a character set was chosen for the text column. */
+        default void hexEncodingChosen(HexTextEncoding encoding) { }
+
+        /** Hex mode: the Insert/Overwrite button was clicked. */
+        default void insertModeToggled() { }
     }
 
     static final Map<String, String> LINE_ENDINGS = new LinkedHashMap<>();
@@ -48,6 +57,9 @@ public class EditorStatusBar extends JPanel {
 
     private String syntax;
     private TextEncoding encoding;
+    private boolean hexMode;
+    private HexTextEncoding hexEncoding;
+    private final Dimension textModePositionSize;
     private String lineEnding;
     private Color foreground = Color.DARK_GRAY;
     private Color border = Color.LIGHT_GRAY;
@@ -60,6 +72,7 @@ public class EditorStatusBar extends JPanel {
         position.setPreferredSize(new Dimension(
                 position.getFontMetrics(position.getFont()).stringWidth("L: 99999  C: 999") + 4, 18));
         position.setToolTipText("Line and character of the insertion point, or of the end of the selection");
+        textModePositionSize = position.getPreferredSize();
         counts.setIcon(icon);
         counts.setIconTextGap(6);
         saved.setToolTipText("When this file was last saved");
@@ -73,9 +86,9 @@ public class EditorStatusBar extends JPanel {
         syntaxButton.setToolTipText("Syntax highlighting mode");
         encodingButton.setToolTipText("Character encoding used when the file is saved");
         lineEndingButton.setToolTipText("Line endings used when the file is saved");
-        syntaxButton.addActionListener(e -> showSyntaxMenu());
-        encodingButton.addActionListener(e -> showEncodingMenu());
-        lineEndingButton.addActionListener(e -> showLineEndingMenu());
+        syntaxButton.addActionListener(e -> { if (!hexMode) showSyntaxMenu(); });
+        encodingButton.addActionListener(e -> { if (hexMode) showHexEncodingMenu(); else showEncodingMenu(); });
+        lineEndingButton.addActionListener(e -> { if (hexMode) listener.insertModeToggled(); else showLineEndingMenu(); });
 
         add(position);
         add(separator());
@@ -106,6 +119,7 @@ public class EditorStatusBar extends JPanel {
     String lineEndingText() { return lineEndingButton.getText(); }
     String countsText() { return counts.getText(); }
     String savedText() { return saved.getText(); }
+    boolean syntaxButtonEnabled() { return syntaxButton.isEnabled(); }
 
     void setPosition(int line, int column) {
         position.setText("L: " + line + "  C: " + column);
@@ -144,8 +158,65 @@ public class EditorStatusBar extends JPanel {
         saved.setText("Saved: " + when.replace("AM", "am").replace("PM", "pm"));
     }
 
+    boolean isHexMode() { return hexMode; }
+
+    /**
+     * Switches the bar between showing a text file (line and column, mode, encoding, line ending) and a file in
+     * the hex editor (offset, "Hex", the text column's character set, Insert or Overwrite).
+     */
+    void setHexMode(boolean on) {
+        if (hexMode == on) return;
+        hexMode = on;
+        position.setPreferredSize(on ? null : textModePositionSize);
+        syntaxButton.setToolTipText(on ? "This file is shown as bytes" : "Syntax highlighting mode");
+        encodingButton.setToolTipText(on ? "Character set of the text column" : "Character encoding used when the file is saved");
+        lineEndingButton.setToolTipText(on ? "Click to switch between overwriting and inserting bytes (the Insert key does the same)"
+                : "Line endings used when the file is saved");
+        if (on) {
+            syntaxButton.setText("Hex");
+            syntaxButton.setEnabled(false);
+        }
+        revalidate();
+        repaint();
+    }
+
+    void setHexOffset(long offset) {
+        position.setText(String.format(Locale.US, "Offset: 0x%s (%,d)",
+                HexFormat.offsetHex(offset, HexFormat.offsetDigits(offset), true), offset));
+    }
+
+    void setHexEncoding(HexTextEncoding enc) {
+        hexEncoding = enc;
+        encodingButton.setText(enc.label() + " \u25BE");
+    }
+
+    void setInsertMode(boolean insert) {
+        lineEndingButton.setText(insert ? "Insert" : "Overwrite");
+    }
+
+    /** The selection's size in bytes, or when nothing is selected the size of the whole file. */
+    void setHexCounts(long selectionBytes, long size) {
+        icon.reversed = selectionBytes > 0;
+        counts.setText(selectionBytes > 0
+                ? String.format(Locale.US, "%,d of %,d bytes selected", selectionBytes, size)
+                : String.format(Locale.US, "%,d bytes", size));
+        counts.setToolTipText(selectionBytes > 0 ? "Size of the selection" : "Size of the file");
+        counts.repaint();
+    }
+
+    private void showHexEncodingMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        for (HexTextEncoding enc : HexTextEncoding.choices()) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(enc.label(), enc.equals(hexEncoding));
+            item.addActionListener(a -> listener.hexEncodingChosen(enc));
+            menu.add(item);
+        }
+        show(menu, encodingButton);
+    }
+
     /** Blank display for a window with no tab open. */
     void clear() {
+        setHexMode(false);
         position.setText("");
         syntaxButton.setText("");
         encodingButton.setText("");
@@ -161,7 +232,7 @@ public class EditorStatusBar extends JPanel {
     }
 
     void enableChoices() {
-        syntaxButton.setEnabled(true);
+        syntaxButton.setEnabled(!hexMode);
         encodingButton.setEnabled(true);
         lineEndingButton.setEnabled(true);
     }
