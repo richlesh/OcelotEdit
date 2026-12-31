@@ -44,7 +44,7 @@ public class PreferencesTest {
         assertEquals(14, p.getEditorFontSize());
         assertEquals(4, p.getTabSize());
         assertTrue(p.isPreviewVisible());
-        assertEquals(new Color(0xF4D747), p.getHighlightColorObj());
+        assertEquals(new Color(0x6464FF), p.getHighlightColorObj());
     }
 
     @Test

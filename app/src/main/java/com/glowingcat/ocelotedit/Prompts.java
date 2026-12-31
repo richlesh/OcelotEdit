@@ -40,6 +40,9 @@ interface Prompts {
     /** Switching from bytes to text would change some of them. True to switch anyway. */
     boolean confirmLossyDecode(Component parent, String encodingLabel);
 
+    /** Asks for the password of a PDF. Returns null if the user gives up. {@code wrong} is true when the last one was not accepted. */
+    String askPassword(Component parent, String fileName, boolean wrong);
+
     /** The real dialogs. */
     final class Swing implements Prompts {
         @Override
@@ -108,6 +111,22 @@ interface Prompts {
                             + "Some are not valid " + encodingLabel + ", or the line endings are mixed.\n"
                             + "Saving from text mode would change them.\n\nSwitch to text anyway?",
                     "Show as Text", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
+        }
+
+        @Override
+        public String askPassword(Component parent, String fileName, boolean wrong) {
+            JPasswordField field = new JPasswordField(20);
+            JPanel panel = new JPanel(new BorderLayout(0, 6));
+            panel.add(new JLabel(wrong ? "That password did not work. Try again:" : fileName + " is protected. Enter its password:"), BorderLayout.NORTH);
+            panel.add(field, BorderLayout.CENTER);
+            JOptionPane pane = new JOptionPane(panel, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+            JDialog dialog = pane.createDialog(parent, "Password");
+            dialog.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowGainedFocus(java.awt.event.WindowEvent e) { field.requestFocusInWindow(); }
+            });
+            dialog.setVisible(true);
+            Object v = pane.getValue();
+            return v instanceof Integer i && i == JOptionPane.OK_OPTION ? new String(field.getPassword()) : null;
         }
 
         @Override

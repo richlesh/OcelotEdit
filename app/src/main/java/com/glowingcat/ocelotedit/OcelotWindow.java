@@ -8,6 +8,8 @@ import com.glowingcat.ocelotedit.hex.HexOffsets;
 import com.glowingcat.ocelotedit.hex.HexSaver;
 import com.glowingcat.ocelotedit.hex.HexTextEncoding;
 import com.glowingcat.ocelotedit.hex.HexView;
+import com.glowingcat.ocelotedit.preview.PreviewPanel;
+import com.glowingcat.ocelotedit.preview.Sizes;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
 import javax.swing.*;
@@ -19,6 +21,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +55,11 @@ public class OcelotWindow {
     private final FileInfoPanel infoPanel = new FileInfoPanel();
     private final Map<OpenFile, String> cards = new HashMap<>();
     private final EditorStatusBar statusBar;
-    private final JPanel previewPanel = new JPanel(new GridBagLayout());
+    private final PreviewPanel previewPanel;
+    /** Files whose preview the user closed: it is not opened again for them. */
+    private final Set<OpenFile> previewHiddenBy = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<OpenFile, Long> previewVersions = new IdentityHashMap<>();
+    private final javax.swing.Timer previewTimer;
     private final javax.swing.Timer countsTimer;
     private JSplitPane leftSplit;
     private JSplitPane rightSplit;
@@ -85,6 +94,9 @@ public class OcelotWindow {
             @Override public void hexEncodingChosen(HexTextEncoding encoding) { setHexEncodingOfSelected(encoding); }
             @Override public void insertModeToggled() { toggleInsertModeOfSelected(); }
         });
+        previewPanel = new PreviewPanel((name, wrong) -> askPassword(name, wrong));
+        previewTimer = new javax.swing.Timer(400, e -> updatePreview());
+        previewTimer.setRepeats(false);
         countsTimer = new javax.swing.Timer(150, e -> updateCounts());
         countsTimer.setRepeats(false);
 
@@ -109,6 +121,8 @@ public class OcelotWindow {
 
             @Override
             public void windowClosed(WindowEvent e) {
+                previewTimer.stop();
+                previewPanel.dispose();
                 for (OpenFile f : openFiles()) disposeContent(f);
                 openInstances.remove(OcelotWindow.this);
                 if (openInstances.isEmpty()) {
@@ -331,11 +345,13 @@ public class OcelotWindow {
             fileList.repaint();
         }
         if (entry == selectedFile()) updateStatusBar();
+        previewInvalidated(entry);
     }
 
     /** Takes the editor of a file out of the window and lets go of its file. */
     private void disposeContent(OpenFile f) {
         cards.remove(f);
+        previewVersions.remove(f);
         if (f.document() != null) {
             editorHost.remove(f.document().component());
             f.setDocument(null);
@@ -353,6 +369,7 @@ public class OcelotWindow {
             fileList.repaint();
         }
         if (entry == selectedFile()) countsTimer.restart();
+        previewInvalidated(entry);
     }
 
     private int indexOf(File canonical) {
@@ -531,6 +548,7 @@ public class OcelotWindow {
         try {
             f.hex().reload(f.file());
             f.setDirty(false);
+            previewInvalidated(f);
             fileList.repaint();
             showSelectedChrome();
             return true;
@@ -556,6 +574,7 @@ public class OcelotWindow {
             FileText.Decoded d = FileText.decode(Files.readAllBytes(f.file().toPath()), forced);
             f.document().load(d.text(), d.encoding(), d.lineEnding(), f.file().lastModified());
             f.setDirty(false);
+            previewInvalidated(f);
             fileList.repaint();
             showSelectedChrome();
             return true;
@@ -617,6 +636,11 @@ public class OcelotWindow {
             infoPanel.showNothing();
         }
         showSelectedChrome();
+        if (f != null && f.kind().hasPreview() && !previewVisible && !previewHiddenBy.contains(f)) {
+            setPreviewVisible(true); // shows the preview itself
+        } else {
+            updatePreview();
+        }
     }
 
     /** Title, path and status bar for the selected file. */
@@ -766,7 +790,7 @@ public class OcelotWindow {
         if (f == null || f.hex() == null || !f.kind().isText()) return;
         HexDocument hex = f.hex();
         if (hex.table().length() > TextDocument.MAX_BYTES) {
-            prompts.info(frame, "Show as Text", "This file is larger than " + FileInfoPanel.size(TextDocument.MAX_BYTES)
+            prompts.info(frame, "Show as Text", "This file is larger than " + Sizes.format(TextDocument.MAX_BYTES)
                     + ", the most the text editor opens.");
             return;
         }
@@ -1268,11 +1292,6 @@ public class OcelotWindow {
         editorColumn.add(editorHost, BorderLayout.CENTER);
         editorColumn.add(statusBar, BorderLayout.SOUTH);
 
-        // --- Preview placeholder ---
-        JLabel previewLabel = new JLabel("Preview");
-        previewLabel.setEnabled(false);
-        previewPanel.add(previewLabel);
-
         rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editorColumn, previewPanel);
         rightSplit.setResizeWeight(1.0);
         rightSplit.setContinuousLayout(true);
@@ -1295,6 +1314,68 @@ public class OcelotWindow {
             lastPreviewWidth = preferences.getPreviewWidth();
             rightSplit.setRightComponent(null);
         }
+    }
+
+    /** Largest file the preview will read. */
+    static final long MAX_PREVIEW_BYTES = 100L * 1024 * 1024;
+
+    private long previewVersion(OpenFile f) {
+        return previewVersions.getOrDefault(f, 0L);
+    }
+
+    /** The bytes of a file have changed: show them again after a short pause in the typing. */
+    private void previewInvalidated(OpenFile f) {
+        previewVersions.merge(f, 1L, Long::sum);
+        if (f == selectedFile() && previewVisible) previewTimer.restart();
+    }
+
+    /** Shows what the selected file looks like, or says why nothing is shown. */
+    void updatePreview() {
+        previewTimer.stop();
+        OpenFile f = selectedFile();
+        if (f == null) {
+            previewPanel.showMessage("");
+            return;
+        }
+        if (!previewVisible) return;
+        if (!f.kind().hasPreview()) {
+            previewPanel.showMessage("No preview for this kind of file.");
+            return;
+        }
+        PreviewPanel.Source source = previewSource(f);
+        if (source == null) return;
+        previewPanel.show(new PreviewPanel.Key(f, previewVersion(f)), f.kind(), f.name(), source, preferences.getGhostscriptPath());
+    }
+
+    /** Captures what is needed on this thread, so the background thread never touches an editor. */
+    private PreviewPanel.Source previewSource(OpenFile f) {
+        TextDocument doc = f.document();
+        HexDocument hex = f.hex();
+        if (doc != null) {
+            String text = doc.text();
+            TextEncoding encoding = doc.encoding();
+            String lineEnding = doc.lineEnding();
+            return () -> FileText.encode(text, encoding, lineEnding);
+        }
+        if (hex != null) {
+            long length = hex.table().length();
+            if (length > MAX_PREVIEW_BYTES) {
+                return () -> { throw new IOException("This file is too large to preview (" + Sizes.format(length) + ")."); };
+            }
+            if (!hex.isDirty() && !f.isUntitled() && f.file().isFile()) {
+                java.nio.file.Path path = f.file().toPath();
+                return () -> Files.readAllBytes(path);
+            }
+            byte[] bytes = hex.bytes();
+            return () -> bytes;
+        }
+        return null;
+    }
+
+    PreviewPanel previewPanel() { return previewPanel; }
+
+    private String askPassword(String name, boolean wrong) {
+        return prompts.askPassword(frame, name, wrong);
     }
 
     private void showPreviewPane(int width) {
@@ -1498,6 +1579,11 @@ public class OcelotWindow {
     void setPreviewVisible(boolean visible) {
         if (visible == previewVisible) return;
         previewVisible = visible;
+        OpenFile selected = selectedFile();
+        if (selected != null) {
+            if (visible) previewHiddenBy.remove(selected);
+            else previewHiddenBy.add(selected);
+        }
         previewToggle.setSelected(visible);
         lookOfToggle(previewToggle);
         if (visible) {
@@ -1507,6 +1593,7 @@ public class OcelotWindow {
             rightSplit.setRightComponent(null);
         }
         rightSplit.revalidate();
+        if (visible) updatePreview();
     }
 
     private void toggleDarkMode() {

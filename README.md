@@ -6,9 +6,9 @@ A developer file viewer and editor, in development. It will show source code, JS
 
 ## Status
 
-Phases 1 to 3 of 6 are done: the application shell, the text editor and the hex editor.
+Phases 1 to 4 of 6 are done: the application shell, the text editor, the hex editor and the preview pane.
 
-- **Window:** a list of open files on the left, the editor in the middle with a status bar under it, and a preview pane on the right that can be hidden (empty until phase 4).
+- **Window:** a list of open files on the left, the editor in the middle with a status bar under it, and a preview pane on the right that can be hidden. It opens by itself for pictures, SVG, PDF and PostScript, and stays closed for a file you closed it on.
 - **Opening files:** File > Open (several at once), Open Recent, drag and drop, files passed on the command line or by the OS. A file is never listed twice, even across windows or through a symbolic link.
 - **Text editing:** syntax highlighting for about 55 languages and formats, including JSON, YAML, XML, INI and Java Properties, chosen from the file name or first line and changeable from the status bar. Undo and redo, find and replace, go to line, tab and space conversion, word wrap, invisible characters, a minimap, printing.
 - **Encodings and line endings:** UTF-8 (with or without a byte order mark), UTF-16 and UTF-32 in either byte order, and legacy encodings. A file is written back in the encoding, byte order mark and line ending it was read in. File > Reopen with Encoding fixes a file that was detected wrongly.
@@ -21,7 +21,14 @@ Phases 1 to 3 of 6 are done: the application shell, the text editor and the hex 
 - **Saving:** Save, Save As, Revert to Saved, a prompt when a file changes on disk, and a Save/Don't Save/Cancel prompt when closing files with unsaved changes. New documents start untitled.
 - **Settings and chrome:** light and dark themes, editor font and tab settings, whether hex digits are capitals, About, splash and license dialogs, Check for Updates, and the Window and Help menus shared with the other Glowing Cat apps.
 
-The previews come next. See [PLAN.md](PLAN.md).
+- **Preview:** zoom (Fit, 100%, buttons, Ctrl or Cmd + wheel), drag to pan, a line with the size and format, a checkerboard behind transparent pictures. Loading runs in the background, and a result that arrives after you moved on is dropped.
+  - **Pictures:** PNG, JPEG, GIF, BMP, TIFF, WebP, PSD, TGA, PNM, ICO and ICNS (the largest picture in the icon). Pictures over 25 megapixels are read at reduced size and over 2 gigapixels are refused. HEIC and AVIF are not supported.
+  - **SVG:** drawn sharp at any zoom and updated about 0.4 s after you stop typing. While the markup is invalid the last good drawing stays under a warning. Only pictures embedded in the file are shown; links to other files or the network are not followed, and files with entity declarations are refused.
+  - **PDF:** page by page with previous and next, zoom, and a password prompt. JBIG2 and JPEG 2000 images inside a PDF are not drawn.
+  - **PostScript and EPS:** drawn with Ghostscript, which is not bundled (AGPL). OcelotEdit finds it on the PATH and in the usual folders (Homebrew, MacPorts, Program Files), or you can give its path in Settings. It runs with `-dSAFER` (no writing or deleting files) and a 30 second limit. Without Ghostscript the pane says how to install it.
+  - **Edits:** hex edits and text edits are previewed before saving. Files over 100 MB are not previewed, and the pane says so.
+
+See [PLAN.md](PLAN.md) for what comes next.
 
 ## Build and run
 

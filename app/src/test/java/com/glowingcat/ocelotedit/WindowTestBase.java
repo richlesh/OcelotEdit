@@ -40,6 +40,8 @@ public abstract class WindowTestBase {
         File saveTarget;
         String line;
         String offset;
+        final Deque<String> passwords = new ArrayDeque<>();
+        final List<String> passwordAsked = new ArrayList<>();
         boolean lossyDecode = true;
         int lossyDecodeAsked;
 
@@ -75,6 +77,10 @@ public abstract class WindowTestBase {
         @Override public void error(Component parent, String title, String message) { errors.add(message); }
         @Override public void info(Component parent, String title, String message) { infos.add(message); }
         @Override public String askLine(Component parent, int lineCount) { return line; }
+        @Override public String askPassword(Component parent, String fileName, boolean wrong) {
+            passwordAsked.add(fileName + (wrong ? " (wrong)" : ""));
+            return passwords.poll();
+        }
         @Override public String askOffset(Component parent, long length) { return offset; }
 
         @Override

@@ -59,7 +59,7 @@ public final class HexView extends JPanel {
     private Color background = Color.WHITE;
     private Color foreground = Color.BLACK;
     private Color offsetColor = new Color(0x808080);
-    private Color selectionColor = new Color(0xF4D747);
+    private Color selectionColor = new Color(0x6464FF);
     private Color changedColor = new Color(0xD03030);
     private Color headerColor = new Color(0x606060);
     private Color lineColor = new Color(0xD0D0D0);

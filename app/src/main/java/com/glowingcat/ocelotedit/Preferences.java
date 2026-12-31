@@ -39,12 +39,15 @@ public class Preferences {
     /** Show hex digits and offsets in capitals. */
     private boolean hexUppercase = true;
 
+    /** Where Ghostscript is, for previewing PostScript and EPS. Blank means look for it. */
+    private String ghostscriptPath = "";
+
     // --- Appearance ---
 
     /** UI theme: "light" or "dark". */
     private String theme = "light";
-    private String buttonHighlightColor = "#F4D747";
-    private String highlightColor = "#F4D747";
+    private String buttonHighlightColor = "#6464FF";
+    private String highlightColor = "#6464FF";
 
     // --- Window state ---
 
@@ -72,6 +75,8 @@ public class Preferences {
     public int getTabSize() { return tabSize; }
     public void setTabSize(int tabSize) { this.tabSize = Math.max(1, Math.min(8, tabSize)); }
 
+    public String getGhostscriptPath() { return ghostscriptPath == null ? "" : ghostscriptPath; }
+    public void setGhostscriptPath(String path) { this.ghostscriptPath = path == null ? "" : path.trim(); }
     public boolean isHexUppercase() { return hexUppercase; }
     public void setHexUppercase(boolean upper) { this.hexUppercase = upper; }
 

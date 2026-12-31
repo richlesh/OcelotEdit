@@ -17,6 +17,7 @@ public class PreferencesDialog extends JDialog {
     private final JCheckBox useTabsBox;
     private final JSpinner tabSizeSpinner;
     private final JCheckBox hexUpperBox;
+    private final JTextField ghostscriptField;
     private final Color[] highlightColor;
     private final Color[] buttonHighlightColor;
     private boolean confirmed = false;
@@ -33,6 +34,8 @@ public class PreferencesDialog extends JDialog {
         useTabsBox = new JCheckBox("Use tabs", prefs.isUseTabs());
         tabSizeSpinner = new JSpinner(new SpinnerNumberModel(prefs.getTabSize(), 1, 8, 1));
         hexUpperBox = new JCheckBox("Show hex digits in capitals", prefs.isHexUppercase());
+        ghostscriptField = new JTextField(prefs.getGhostscriptPath(), 22);
+        ghostscriptField.setToolTipText("Leave blank to look for Ghostscript in the usual places");
         highlightColor = new Color[]{prefs.getHighlightColorObj()};
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
@@ -79,6 +82,14 @@ public class PreferencesDialog extends JDialog {
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.NONE;
         panel.add(hexUpperBox, c);
         c.gridwidth = 1;
+
+        c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(10, 6, 10, 6);
+        panel.add(new JSeparator(), c);
+        c.insets = new Insets(4, 6, 4, 6);
+        c.gridwidth = 1;
+        row = header(panel, c, row, "Preview");
+        row = field(panel, c, row, "Ghostscript:", ghostscriptField);
 
         c.gridy = row++; c.gridx = 0; c.gridwidth = 2; c.fill = GridBagConstraints.HORIZONTAL;
         c.insets = new Insets(10, 6, 10, 6);
@@ -141,6 +152,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setUseTabs(useTabsBox.isSelected());
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
         prefs.setHexUppercase(hexUpperBox.isSelected());
+        prefs.setGhostscriptPath(ghostscriptField.getText());
         prefs.setHighlightColor(highlightColor[0]);
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
     }
